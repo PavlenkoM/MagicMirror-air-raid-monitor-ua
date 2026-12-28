@@ -13,7 +13,7 @@
 
 /* Set --air-raid-map-width in MagicMirror's custom.css to resize the district map. */
 .MagicMirror-air-raid-monitor-ua-wrapper.is-district-map {
-  width: var(--air-raid-map-width, 500px);
+  width: var(--air-raid-map-width, 240px);
   max-width: 100%;
 }
 
