@@ -2,9 +2,14 @@
 	"no_data": "Данні відсутні",
 	"partial": "Тривога у частині регіону",
 	"full": "Тривога у всьому регіоні",
-	"district_partial": "Тривога у частині району",
-	"district_yellow": "Жовта",
-	"district_red": "Червона",
+	"home_quiet": "{region}: тривоги немає",
+	"home_alert": "{region}: {reason}",
+	"home_alert_since": "{region}: {reason} з {time}",
+	"reason_missile": "ракетна загроза",
+	"reason_drone": "дронова загроза",
+	"reason_artillery": "загроза артобстрілу",
+	"reason_urban_fights": "вуличні бої",
+	"reason_alert": "тривога",
 	"stale": "Дані застаріли: станом на {time}",
 	"stale_no_data": "Дані не надходять"
 }

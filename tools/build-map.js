@@ -263,6 +263,9 @@ function main([boundariesFile, regionsFile, landFile]) {
 	};
 	const districtPaths = layers.districts.filter(feature => !isKyiv(feature)).map(districtPath);
 
+	const oblastIds = {};
+	Object.entries(districts).forEach(([code, { oblast }]) => { oblastIds[code.slice(0, 4)] = oblast; });
+
 	const communityPaths = {};
 	layers.communities.forEach(feature => {
 		const id = communities[feature.properties.code];
@@ -286,7 +289,11 @@ function main([boundariesFile, regionsFile, landFile]) {
 		'<g class="air-raid-communities"></g>',
 		// Drawn twice: a wider black line under the coloured one.
 		'<defs><g id="air-raid-oblast-lines">',
-		...layers.oblasts.map(feature => `<path d="${toPath(feature)}"/>`),
+		...layers.oblasts.map(feature => {
+			const prefix = feature.properties.code.slice(0, 4);
+			const id = UNDIVIDED_OBLASTS[prefix] || oblastIds[prefix];
+			return `<path data-border="${id}" d="${toPath(feature)}"/>`;
+		}),
 		'</g></defs>',
 		'<use class="air-raid-oblast-casing" href="#air-raid-oblast-lines"/>',
 		'<use class="air-raid-oblast-borders" href="#air-raid-oblast-lines"/>',

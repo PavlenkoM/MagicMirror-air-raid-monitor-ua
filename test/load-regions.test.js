@@ -50,6 +50,7 @@ const fakeRegionsResponse = {
 
 test('loadRegions tallies regionToOblast and totalPartsByOblast from the /regions tree', async () => {
 	const instance = makeInstance({
+		config: {},
 		fetchLocal: async () => fakeRegionsResponse,
 	});
 

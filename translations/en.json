@@ -2,9 +2,14 @@
 	"no_data": "No data",
 	"partial": "Partial",
 	"full": "Full",
-	"district_partial": "Alert in part of the district",
-	"district_yellow": "Yellow",
-	"district_red": "Red",
+	"home_quiet": "{region}: no alert",
+	"home_alert": "{region}: {reason}",
+	"home_alert_since": "{region}: {reason} since {time}",
+	"reason_missile": "missile threat",
+	"reason_drone": "drone threat",
+	"reason_artillery": "artillery threat",
+	"reason_urban_fights": "street fighting",
+	"reason_alert": "alert",
 	"stale": "Data is out of date: as of {time}",
 	"stale_no_data": "No data received"
 }

@@ -58,6 +58,7 @@
 }
 
 #air-raid-oblast-lines path,
+.air-raid-oblast-casing path,
 .air-raid-kyiv path {
   vector-effect: non-scaling-stroke;
 }
@@ -68,6 +69,38 @@
   stroke: var(--air-raid-border-color, #40e0ff);
   stroke-width: 2.5px;
   paint-order: stroke;
+}
+
+.air-raid-home {
+  fill: none;
+  stroke-width: 1.5px;
+}
+
+/* Kyiv is outlined on its own shape, which keeps its colour. */
+.air-raid-kyiv.air-raid-home {
+  fill: #000;
+}
+
+.air-raid-home path {
+  stroke: var(--air-raid-home-color, #fff);
+  vector-effect: non-scaling-stroke;
+}
+
+/* No wider than the map: a long line wraps instead of stretching the module. */
+.air-raid-home-status {
+  width: 0;
+  min-width: 100%;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.air-raid-home-status.is-yellow {
+  color: #ffc400;
+}
+
+.air-raid-home-status.is-red {
+  color: #ff5a4f;
 }
 
 .graph-legend {
@@ -92,12 +125,9 @@
   border-radius: 50%;
 }
 
-.is-district-map .graph-legend [class*="air-raid-status"] {
-  border: 0;
-}
-
 .MagicMirror-air-raid-monitor-ua-wrapper.is-stale svg,
-.MagicMirror-air-raid-monitor-ua-wrapper.is-stale .graph-legend {
+.MagicMirror-air-raid-monitor-ua-wrapper.is-stale .graph-legend,
+.MagicMirror-air-raid-monitor-ua-wrapper.is-stale .air-raid-home-status {
   opacity: 0.4;
 }
 
