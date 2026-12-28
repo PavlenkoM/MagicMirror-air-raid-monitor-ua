@@ -11,9 +11,11 @@ Both sources return the same JSON as the UkraineAlarm API v3. The module ignores
 | Field | Type | Used for |
 |---|---|---|
 | `[].regionId` | string | mapping the entry to its oblast |
-| `[].activeAlerts` | array (may be empty or `null`) | only its length: non-empty = the region has an alert |
+| `[].activeAlerts` | array (may be empty or `null`) | non-empty = the region has an alert |
+| `[].activeAlerts[].type` | string | district map: `INFO` is ignored |
+| `[].activeAlerts[].activeAlertLevels[].alertLevel` | `Red` \| `Yellow` (the array may be empty or `null`) | district map: the colour |
 
-Alert types, levels (`Red` / `Yellow`) and reasons are **not** used: any active alert counts. The whole array is also compared as JSON with the previous one to decide whether to re-render.
+Reasons are not used. The oblast map ignores types and levels too: any active alert counts. The whole array is also compared as JSON with the previous one to decide whether to re-render.
 
 ### `GET /regions` → `RegionsViewModel`
 
@@ -46,7 +48,7 @@ Routes on MagicMirror's own server (same origin as the mirror page):
 
 `X-Data-As-Of` — ISO time: `X-Relay-Synced-At` of the last `200`/`304` from the relay, else the time of this fetch.
 
-The front end treats any non-2xx as a failed update and keeps the last data. The map SVG is served by MagicMirror from `public/` at `/MagicMirror-air-raid-monitor-ua/ua.svg`.
+The front end treats any non-2xx as a failed update and keeps the last data. The map files are served by MagicMirror from `public/` at `/MagicMirror-air-raid-monitor-ua/<file>`.
 
 ## Lookups built from `/regions`
 
@@ -55,6 +57,7 @@ The front end treats any non-2xx as a failed update and keeps the last data. The
 | `regionToOblast` | `{ regionId: oblastId }` | every region (oblast itself included) → its oblast |
 | `totalPartsByOblast` | `{ oblastId: number }` | how many descendants (all levels, the oblast excluded) the oblast has — the denominator for `fullAlertThreshold` |
 | `childrenByRegionId` | `{ regionId: [childId, …] }` | immediate children, for cascading a district's alert to its communities |
+| `parentByRegionId` | `{ regionId: parentId }` | for finding the nearest drawn ancestor on the district map |
 
 ## Constants
 
@@ -68,7 +71,9 @@ The front end treats any non-2xx as a failed update and keeps the last data. The
 
 ## Map statuses
 
-`getRegionStatuses()` returns `{ svgName: status }`, `status` ∈ `full` \| `partial`; oblasts missing from the result are `no_data`. CSS classes: `air-raid-status-<status>`; each status's selector list gets `[name="<svgName>"]` entries.
+District map: `getAlertedShapes()` returns `{ selectors: { yellow: [], red: [], partial: [] }, communities: { communityId: level } }`.
+
+Oblast map: `getRegionStatuses()` returns `{ svgName: status }`, `status` ∈ `full` \| `partial`; oblasts missing from the result are `no_data`. CSS classes: `air-raid-status-<status>`; each status's selector list gets `[name="<svgName>"]` entries.
 
 ## Configuration
 
@@ -78,7 +83,8 @@ The front end treats any non-2xx as a failed update and keeps the last data. The
 | `relayUrl` | string \| null | `null` | relay mode; wins over `apiKey` |
 | `relayToken` | string \| null | `null` | sent as `X-Relay-Token` (empty string if unset) |
 | `updateInterval` | number \| null | `null` | seconds; raised to the mode's minimum |
-| `fullAlertThreshold` | number 0…1 | `0.5` | strict greater-than |
+| `mapDetail` | `'districts'` \| `'oblasts'` | `'districts'` | any other value means `'districts'` |
+| `fullAlertThreshold` | number 0…1 | `0.5` | oblast map only; strict greater-than |
 | `staleAfter` | number | `10` | minutes; `0` disables the notice |
 
 ## Disk cache

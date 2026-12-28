@@ -11,6 +11,65 @@
   display: block;
 }
 
+/* The map fills the module's width. In a region that shrinks to its content this
+   invisible line sets it: about what the oblast map takes with its English legend. */
+.MagicMirror-air-raid-monitor-ua-wrapper.is-district-map::before {
+  content: '';
+  display: block;
+  width: 12rem;
+  max-width: 100%;
+}
+
+/* Like width: 100%, but without the SVG's default 300px stretching the region. */
+.MagicMirror-air-raid-monitor-ua-wrapper.is-district-map svg {
+  width: 0;
+  min-width: 100%;
+}
+
+.air-raid-districts,
+.air-raid-communities,
+.air-raid-kyiv {
+  fill: #000;
+  stroke: #777;
+  stroke-width: 1;
+}
+
+/* An outline of the same colour keeps the smallest communities visible. */
+.air-raid-communities .air-raid-status-yellow {
+  stroke: #ffc400;
+}
+
+.air-raid-communities .air-raid-status-red {
+  stroke: #e8261c;
+}
+
+/* Widths are in screen pixels, so the borders stay clear on a small map. The colour
+   is unlike both alert levels, and the black casing separates it from them. */
+.air-raid-oblast-casing {
+  fill: none;
+  stroke: #000;
+  stroke-width: 3.5px;
+}
+
+.air-raid-oblast-borders {
+  fill: none;
+  stroke: var(--air-raid-border-color, #40e0ff);
+  stroke-width: 1.5px;
+}
+
+#air-raid-oblast-lines path,
+.air-raid-kyiv path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Kyiv is tiny: its fill covers the inner half of the border, so only the outer
+   half shows and the colour of the city stays visible. */
+.air-raid-kyiv path {
+  stroke: var(--air-raid-border-color, #40e0ff);
+  stroke-width: 2.5px;
+  paint-order: stroke;
+}
+
 .graph-legend {
   display: block;
   list-style: none;
@@ -31,6 +90,10 @@
   height: 0.65rem;
   margin-right: 0.2rem;
   border-radius: 50%;
+}
+
+.is-district-map .graph-legend [class*="air-raid-status"] {
+  border: 0;
 }
 
 .MagicMirror-air-raid-monitor-ua-wrapper.is-stale svg,

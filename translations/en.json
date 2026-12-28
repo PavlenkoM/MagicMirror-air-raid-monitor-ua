@@ -2,6 +2,9 @@
 	"no_data": "No data",
 	"partial": "Partial",
 	"full": "Full",
+	"district_partial": "Alert in part of the district",
+	"district_yellow": "Yellow",
+	"district_red": "Red",
 	"stale": "Data is out of date: as of {time}",
 	"stale_no_data": "No data received"
 }
