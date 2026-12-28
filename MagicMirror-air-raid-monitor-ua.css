@@ -92,6 +92,10 @@
   border-radius: 50%;
 }
 
+.is-district-map .graph-legend [class*="air-raid-status"] {
+  border: 0;
+}
+
 .MagicMirror-air-raid-monitor-ua-wrapper.is-stale svg,
 .MagicMirror-air-raid-monitor-ua-wrapper.is-stale .graph-legend {
   opacity: 0.4;
