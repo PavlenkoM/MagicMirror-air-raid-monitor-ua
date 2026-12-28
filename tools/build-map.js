@@ -284,9 +284,12 @@ function main([boundariesFile, regionsFile, landFile]) {
 		...districtPaths,
 		'</g>',
 		'<g class="air-raid-communities"></g>',
-		'<g class="air-raid-oblast-borders">',
-		...layers.oblasts.filter(feature => !isKyiv(feature)).map(feature => `<path d="${toPath(feature)}"/>`),
-		'</g>',
+		// Drawn twice: a wider black line under the white one.
+		'<defs><g id="air-raid-oblast-lines">',
+		...layers.oblasts.map(feature => `<path d="${toPath(feature)}"/>`),
+		'</g></defs>',
+		'<use class="air-raid-oblast-casing" href="#air-raid-oblast-lines"/>',
+		'<use class="air-raid-oblast-borders" href="#air-raid-oblast-lines"/>',
 		// Kyiv is so small that a border drawn over it would hide its colour. It
 		// goes on top, and the CSS puts its border outside the shape.
 		'<g class="air-raid-kyiv">',

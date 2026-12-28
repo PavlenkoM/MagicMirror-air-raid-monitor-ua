@@ -43,14 +43,21 @@
   stroke: #e8261c;
 }
 
-/* The width is in screen pixels, so the borders stay clear on a small map. */
+/* Widths are in screen pixels, so the borders stay clear on a small map. The black
+   casing separates the white line from the yellow of an alert. */
+.air-raid-oblast-casing {
+  fill: none;
+  stroke: #000;
+  stroke-width: 3.5px;
+}
+
 .air-raid-oblast-borders {
   fill: none;
   stroke: #fff;
   stroke-width: 1.5px;
 }
 
-.air-raid-oblast-borders path,
+#air-raid-oblast-lines path,
 .air-raid-kyiv path {
   vector-effect: non-scaling-stroke;
 }
