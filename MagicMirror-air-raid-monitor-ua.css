@@ -43,8 +43,8 @@
   stroke: #e8261c;
 }
 
-/* Widths are in screen pixels, so the borders stay clear on a small map. The black
-   casing separates the white line from the yellow of an alert. */
+/* Widths are in screen pixels, so the borders stay clear on a small map. The colour
+   is unlike both alert levels, and the black casing separates it from them. */
 .air-raid-oblast-casing {
   fill: none;
   stroke: #000;
@@ -53,7 +53,7 @@
 
 .air-raid-oblast-borders {
   fill: none;
-  stroke: #fff;
+  stroke: var(--air-raid-border-color, #40e0ff);
   stroke-width: 1.5px;
 }
 
@@ -65,7 +65,7 @@
 /* Kyiv is tiny: its fill covers the inner half of the border, so only the outer
    half shows and the colour of the city stays visible. */
 .air-raid-kyiv path {
-  stroke: #fff;
+  stroke: var(--air-raid-border-color, #40e0ff);
   stroke-width: 2.5px;
   paint-order: stroke;
 }

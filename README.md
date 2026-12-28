@@ -71,11 +71,12 @@ The following properties can be configured:
 | `fullAlertThreshold` | Only for `mapDetail: 'oblasts'`. Fraction (0–1) of an oblast's districts/communities that must be under alert before the whole oblast is painted "full" instead of "partial". Strict greater-than (exactly at the threshold stays "partial"). Default `0.5`. |
 | `staleAfter` | Minutes. When the shown data is older than this — updates keep failing, or your server has not synced with the API — the map is dimmed and a notice below it says how old the data is ("Data is out of date: as of 21:00"). `0` turns this off. Default `10`. |
 
-The map fills the width of the module. To set the width yourself, add this to MagicMirror's `custom.css`:
+The map fills the width of the module. To change the width or the colour of the oblast borders, add this to MagicMirror's `custom.css`:
 
 ````css
 .MagicMirror-air-raid-monitor-ua {
   width: 400px;
+  --air-raid-border-color: #fff;
 }
 ````
 

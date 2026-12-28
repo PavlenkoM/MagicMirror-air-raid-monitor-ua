@@ -284,7 +284,7 @@ function main([boundariesFile, regionsFile, landFile]) {
 		...districtPaths,
 		'</g>',
 		'<g class="air-raid-communities"></g>',
-		// Drawn twice: a wider black line under the white one.
+		// Drawn twice: a wider black line under the coloured one.
 		'<defs><g id="air-raid-oblast-lines">',
 		...layers.oblasts.map(feature => `<path d="${toPath(feature)}"/>`),
 		'</g></defs>',

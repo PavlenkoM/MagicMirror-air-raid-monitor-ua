@@ -63,7 +63,7 @@ The level (`getAlertLevel()`) is `red` if any alert of the entry has a `Red` lev
 Details of the shapes:
 
 - Zaporizhzhia (`564`) and Kharkiv (`1293`) are drawn on top of their districts, because the API reports a city separately from the district around it. A district alert alone leaves the city unpainted.
-- Oblast borders are drawn over the districts, 1.5 screen pixels wide at any map size, with a black casing that separates the white line from yellow. Kyiv lies above them with its border outside the shape, so its colour stays visible on a small map.
+- Oblast borders are drawn over the districts, 1.5 screen pixels wide at any map size, with a black casing that separates them from the alert colours. They are light blue (`--air-raid-border-color`) because white blends with yellow. Kyiv lies above them with its border outside the shape, so its colour stays visible on a small map.
 - Crimea (`9999`) and Kyiv (`31`) have no districts in the API and are painted whole. Sevastopol, which the API does not list, follows Crimea. The occupied districts of the Luhansk oblast that the API does not list are drawn without a `data-region` and follow the oblast.
 
 ### Oblast map (`mapDetail: 'oblasts'`)
