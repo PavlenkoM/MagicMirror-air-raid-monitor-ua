@@ -16,6 +16,7 @@ Plain `node:test` + `node:assert`, no MagicMirror runtime needed:
 | File | Covers |
 |---|---|
 | `get-region-statuses.test.js` | map colouring: oblast self-alert, threshold, cascading districts, top-level communities |
+| `district-map.test.js` | the district map: which shapes an alert paints, the fallback for unknown regions, the legend |
 | `load-air-raid-data.test.js` | update cycle: one request per cycle, loader on first load, re-render rules, keeping the last data on errors |
 | `load-regions.test.js` | building the lookups from the `/regions` tree |
 | `node-helper.test.js` | both modes, relay ETag/304, trailing slashes, `relayUrl` validation, errors → `500`, disk cache of `/regions`, `X-Data-As-Of` |
@@ -30,10 +31,25 @@ Clone into `MagicMirror/modules/`, add it to `config/config.js` (see the [README
 
 ## Common changes
 
-- **A region's shape is not coloured.** Check that its `regionId` is in `OBLAST_ID_TO_SVG_NAME` and that the value matches the shape's `name` attribute in `public/ua.svg`. A new top-level city community typed `State` goes into `TOP_LEVEL_COMMUNITY_TO_OBLAST`.
+- **A region is not painted on the district map.** Look for its `regionId` in `public/ua-districts.svg` and `public/ua-communities.json`; if it is missing, rebuild the map (below).
+- **A region's shape is not coloured on the oblast map.** Check that its `regionId` is in `OBLAST_ID_TO_SVG_NAME` and that the value matches the shape's `name` attribute in `public/ua.svg`. A new top-level city community typed `State` goes into `TOP_LEVEL_COMMUNITY_TO_OBLAST`.
 - **New option.** Add it to `defaults` (with a comment), to the README options table, and to [Data model](data-model.md#configuration).
 - **New UI string.** Add the key to both `translations/en.json` and `uk.json`.
 - **Server contract.** The module relies only on what the README section "Using your own server" says. Changing what the module expects from a server means changing that section, and keeping old servers working.
+
+## Rebuilding the district map
+
+Needed only when the API's regions or the administrative division change. The script runs [mapshaper](https://github.com/mbloch/mapshaper) through `npx`.
+
+```sh
+node tools/build-map.js boundaries.geojson .regions-cache.json land-10m.json
+```
+
+- `boundaries.geojson` — from the [ua-geo releases](https://github.com/alexbabintsev/ua-geo/releases) (unpack the `.gz`): boundaries from OpenStreetMap with KATOTTH codes.
+- `.regions-cache.json` — the module's own copy of the API's `/regions`.
+- `land-10m.json` — from the [world-atlas](https://www.npmjs.com/package/world-atlas) package; cuts off territorial waters.
+
+Regions are matched by name within their oblast and district. The API keeps many names from before the renamings, so the script stops and lists every region it could not match; add those to the tables at its top.
 
 ## Releases
 

@@ -11,6 +11,31 @@
   display: block;
 }
 
+/* Set --air-raid-map-width in MagicMirror's custom.css to resize the district map. */
+.MagicMirror-air-raid-monitor-ua-wrapper.is-district-map {
+  width: var(--air-raid-map-width, 500px);
+  max-width: 100%;
+}
+
+.air-raid-districts,
+.air-raid-communities {
+  fill: #000;
+  stroke: #777;
+  stroke-width: 1;
+}
+
+/* A white outline keeps the smallest communities visible. */
+.air-raid-communities path {
+  stroke: #fff;
+}
+
+/* Grey stays visible both on black and on the white of an alerted region. */
+.air-raid-oblast-borders {
+  fill: none;
+  stroke: #999;
+  stroke-width: 2.5;
+}
+
 .graph-legend {
   display: block;
   list-style: none;

@@ -2,7 +2,7 @@
 
 The module has two halves, as every MagicMirror module with a backend does:
 
-- **Front end** — `MagicMirror-air-raid-monitor-ua.js`, runs in the browser of the mirror. Polls for data, turns alerts into a status per oblast and renders the SVG map with a legend.
+- **Front end** — `MagicMirror-air-raid-monitor-ua.js`, runs in the browser of the mirror. Polls for data, works out which regions to paint and renders the SVG map with a legend.
 - **node_helper** — `node_helper.js`, runs inside the MagicMirror server (Node.js). Adds two HTTP routes to MagicMirror's Express app and fetches the data upstream, so the browser never talks to the API or the server directly.
 
 ```
@@ -44,9 +44,26 @@ The UkraineAlarm API allows roughly one request per minute per key and rejects f
 1. `loadRegions()` — only if there is no regions tree yet or it is older than 7 days. Builds three lookups from `/regions` (see [Data model](data-model.md#lookups-built-from-regions)).
 2. On the very first load only — show the loader over the map.
 3. `fetchLocal('/alerts')` — one request. On success: store the alerts, `dataAsOf` = `X-Data-As-Of` (or now). On error: log it and keep showing the last data.
-4. Re-render (`updateDom()`) only when something visible changed: first load, new alert data, the regions tree just arrived (the map is grey without it), or the out-of-date notice appeared, changed or went away.
+4. Re-render (`updateDom()`) only when something visible changed: first load, new alert data, the regions tree just arrived (the oblast map is grey without it), or the out-of-date notice appeared, changed or went away.
 
 ## How the map is coloured
+
+`mapDetail` picks one of two maps. Both turn alerts into CSS: a generated `<style>` block lists selectors per status, using the same classes as the legend.
+
+### District map (`mapDetail: 'districts'`, default)
+
+`getAlertedShapes()` looks up a shape for every entry with a non-empty `activeAlerts` and paints exactly that region:
+
+1. A community with a shape in `public/ua-communities.json` → its path is inserted into the `air-raid-communities` layer. Only alerted communities are in the page, since there are ~1500 of them.
+2. An oblast → `[data-oblast="<id>"]`, which selects all shapes of the oblast in `public/ua-districts.svg`; a district → `[data-region="<id>"]`.
+3. A region without a shape (e.g. added to the API after the map was built) → its nearest ancestor with a shape is painted `partial`. This is the only use of the regions tree here, so the map works before `/regions` has loaded. The legend lists `partial` only when it is on the map.
+
+Details of the shapes:
+
+- Zaporizhzhia (`564`) and Kharkiv (`1293`) are drawn on top of their districts, because the API reports a city separately from the district around it. A district alert alone leaves the city unpainted.
+- Crimea (`9999`) and Kyiv (`31`) have no districts in the API and are painted whole. Sevastopol, which the API does not list, follows Crimea. The occupied districts of the Luhansk oblast that the API does not list are drawn without a `data-region` and follow the oblast.
+
+### Oblast map (`mapDetail: 'oblasts'`)
 
 `getRegionStatuses()` turns `/alerts` into `{ svgRegionName: 'full' | 'partial' }`. Oblasts not in the result are drawn as "no data" (no alert).
 
@@ -58,7 +75,7 @@ The UkraineAlarm API allows roughly one request per minute per key and rejects f
 
 Two city communities (Zaporizhzhia `564`, Kharkiv `1293`) sit at the top level of `/regions` typed `State` although they are not oblasts; `TOP_LEVEL_COMMUNITY_TO_OBLAST` folds them into their oblasts.
 
-Statuses become CSS: a generated `<style>` block lists `[name="…"]` selectors per status, so the static SVG is never modified. Legend colours use the same classes (`air-raid-status-no_data`, `-partial`, `-full`).
+The selectors are `[name="…"]`, so the static SVG is never modified. Legend colours use the same classes (`air-raid-status-no_data`, `-partial`, `-full`).
 
 ## Out-of-date notice (`staleAfter`)
 
@@ -77,7 +94,7 @@ Statuses become CSS: a generated `<style>` block lists `[name="…"]` selectors 
 
 ## Translations
 
-`translations/en.json` and `uk.json`: legend labels (`no_data`, `partial`, `full`) and the notices (`stale` with `{time}`, `stale_no_data`). MagicMirror picks the file by its `language` setting.
+`translations/en.json` and `uk.json`: legend labels (`no_data`, `partial`, `full`; `district_partial`, `district_full` for the district map) and the notices (`stale` with `{time}`, `stale_no_data`). MagicMirror picks the file by its `language` setting.
 
 ## Files
 
@@ -86,6 +103,9 @@ Statuses become CSS: a generated `<style>` block lists `[name="…"]` selectors 
 | `MagicMirror-air-raid-monitor-ua.js` | front end (`Module.register`) |
 | `node_helper.js` | backend routes `/alerts`, `/regions` |
 | `MagicMirror-air-raid-monitor-ua.css` | layout, legend, loader, dimmed state |
-| `public/ua.svg` | map of Ukraine; each oblast shape has a `name` attribute |
+| `public/ua-districts.svg` | district map; shapes have `data-oblast` and, if the API knows the district, `data-region` |
+| `public/ua-communities.json` | `{ communityId: SVG path data }` on the same grid as `ua-districts.svg` |
+| `tools/build-map.js` | generates the two files above, see [Development](development.md#rebuilding-the-district-map) |
+| `public/ua.svg` | oblast map; each oblast shape has a `name` attribute |
 | `translations/*.json` | UI strings |
 | `test/`, `test-support/` | tests without a MagicMirror runtime, see [Development](development.md) |

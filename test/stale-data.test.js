@@ -156,12 +156,12 @@ test('getDom dims the map and adds the notice only when stale', async (t) => {
 	const now = { value: START + MINUTE };
 	withNow(t, now);
 	let dom = await instance.getDom();
-	assert.deepEqual(dom.classList.list, []);
+	assert.deepEqual(dom.classList.list, ['is-district-map']);
 	assert.doesNotMatch(dom.innerHTML, /air-raid-stale/);
 
 	now.value = START + 20 * MINUTE;
 	dom = await instance.getDom();
-	assert.deepEqual(dom.classList.list, ['is-stale']);
+	assert.deepEqual(dom.classList.list, ['is-district-map', 'is-stale']);
 	assert.match(dom.innerHTML, /<div class="air-raid-stale">stale:21:00<\/div>/);
 	assert.equal(instance.renderedStaleNotice, 'stale:21:00');
 });

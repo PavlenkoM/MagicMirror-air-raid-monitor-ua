@@ -1,6 +1,6 @@
 #  MagicMirror-air-raid-monitor-ua
 
-This is an extension for the [MagicMirror](https://github.com/MichMich/MagicMirror). It shows the current status of air raid alerts across Ukraine's regions on a map of the country.
+This is an extension for the [MagicMirror](https://github.com/MichMich/MagicMirror). It shows the current air raid alerts on a map of Ukraine, down to districts (raions) and communities (hromadas).
 Based on data from the [UkraineAlarm API](https://www.ukrainealarm.com/). The module gets the data in one of two ways:
 
 - **Directly from the API** with your own API key. Simple, but the API allows about one request per minute per key, so the map updates every 90 seconds at best and every device needs its own key.
@@ -15,6 +15,10 @@ Based on data from the [UkraineAlarm API](https://www.ukrainealarm.com/). The mo
 | API key on the device | Yes | No |
 | Out-of-date notice (`staleAfter`) | When updates keep failing | Also when the server itself has stopped syncing (needs `X-Relay-Synced-At`) |
 | Setup | Nothing beyond the module | Running and maintaining the server |
+
+<img width="500" alt="The district map: alerted districts and communities are white" src="docs/district-map.png">
+
+Set `mapDetail: 'oblasts'` for the simpler map with one status per oblast:
 
 <img width="328" alt="Знімок екрана 2022-05-31 о 22 59 29" src="https://user-images.githubusercontent.com/9430298/171278252-afbf185c-b40f-4214-8292-6fa9d43af002.png">
 
@@ -32,7 +36,7 @@ modules: [
 		config: {
 			apiKey: 'YOUR_API_KEY',
 			updateInterval: 90,
-			fullAlertThreshold: 0.5,
+			mapDetail: 'districts',
 		}
 	}
 ]
@@ -47,7 +51,7 @@ modules: [
 			relayUrl: 'https://your-server.example/v1',
 			relayToken: 'YOUR_DEVICE_TOKEN',
 			updateInterval: 10,
-			fullAlertThreshold: 0.5,
+			mapDetail: 'districts',
 			staleAfter: 10,
 		}
 	}
@@ -63,8 +67,17 @@ The following properties can be configured:
 | `relayUrl` | Optional. Base URL of your own server that serves `/alerts` and `/regions` in the UkraineAlarm API format (e.g. `https://example.com/v1`). When set, the module reads data from it instead of the API. |
 | `relayToken` | Read token for `relayUrl`, sent in the `X-Relay-Token` header. |
 | `updateInterval` | Interval of updating information about air raids in Ukraine. Value in seconds. With `apiKey`, the default and minimum is 90 seconds (lower values are ignored) — the UkraineAlarm API rate-limits each key to about one request per minute and rejects faster polling, so the module keeps a safety margin above that limit. With `relayUrl`, the default and minimum is 10 seconds. |
-| `fullAlertThreshold` | Fraction (0–1) of an oblast's districts/communities that must be under alert before the whole oblast is painted "full" instead of "partial". Strict greater-than (exactly at the threshold stays "partial"). Default `0.5`. |
+| `mapDetail` | `'districts'` (default) paints exactly the oblasts, districts and communities that are under alert. `'oblasts'` paints whole oblasts only, as "full" or "partial". |
+| `fullAlertThreshold` | Only for `mapDetail: 'oblasts'`. Fraction (0–1) of an oblast's districts/communities that must be under alert before the whole oblast is painted "full" instead of "partial". Strict greater-than (exactly at the threshold stays "partial"). Default `0.5`. |
 | `staleAfter` | Minutes. When the shown data is older than this — updates keep failing, or your server has not synced with the API — the map is dimmed and a notice below it says how old the data is ("Data is out of date: as of 21:00"). `0` turns this off. Default `10`. |
+
+The district map is 500 px wide by default. To resize it, add this to MagicMirror's `custom.css`:
+
+````css
+.MagicMirror-air-raid-monitor-ua {
+  --air-raid-map-width: 700px;
+}
+````
 
 ## Using your own server
 Any server works as long as it follows this contract. The module appends the endpoint paths to `relayUrl` (trailing slashes are ignored; `relayUrl` must not contain `?` or `#`):
@@ -85,5 +98,8 @@ When `relayUrl` is set, the module uses the server even if `apiKey` is also pres
 ## Documentation
 For people (and agents) who change the module: [docs/](docs/README.md) — [architecture](docs/architecture.md) (both data sources, caching, how the map is coloured, the out-of-date notice), [data model](docs/data-model.md) (fields the module reads, node_helper routes and headers, configuration) and [development](docs/development.md) (tests, common changes, releases). Earlier design documents are in [docs/history/](docs/history/).
 
+## Map data
+The shapes of the district map (`public/ua-districts.svg`, `public/ua-communities.json`) are derived from [OpenStreetMap](https://www.openstreetmap.org/copyright) data, © OpenStreetMap contributors, by way of [ua-geo](https://github.com/alexbabintsev/ua-geo). These two files are available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
 ## License
-This module is licensed under the [MIT License](LICENSE.md).
+Except for the map data above, this module is licensed under the [MIT License](LICENSE.md).

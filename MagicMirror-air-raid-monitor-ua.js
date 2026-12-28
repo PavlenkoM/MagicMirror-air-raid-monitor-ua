@@ -38,6 +38,15 @@ const TOP_LEVEL_COMMUNITY_TO_OBLAST = {
 	'1293': '22', // м. Харків та Харківська ТГ -> Харківська область
 };
 
+// Values of the mapDetail option.
+const MAP_DETAIL = {
+	districts: 'districts',
+	oblasts: 'oblasts',
+};
+
+// Placeholder in public/ua-districts.svg for the shapes of alerted communities.
+const COMMUNITIES_LAYER = '<g class="air-raid-communities"></g>';
+
 // How often to re-request the regions hierarchy; administrative changes are rare.
 const REGIONS_REFRESH_INTERVAL = 7 * 24 * 60 * 60 * 1000;
 
@@ -71,7 +80,10 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		relayToken: null,
 		// Seconds; null means the minimum of the active mode (see above).
 		updateInterval: null,
-		// An oblast is painted "full" once more than this fraction of its
+		// "districts": every district and community under alert is painted on its
+		// own. "oblasts": one status per oblast.
+		mapDetail: MAP_DETAIL.districts,
+		// Only for mapDetail "oblasts": an oblast is painted "full" once more than this fraction of its
 		// districts/communities have an active alert of their own.
 		fullAlertThreshold: 0.5,
 		// Minutes. When the data is older than this (failed updates, or a relay
@@ -85,9 +97,12 @@ Module.register(AIR_RAID_MODULE_NAME, {
 	hasLoadedAlerts: false,
 	requestTimer: null,
 	mapSVG: null,
+	// communityId -> SVG path data; loaded only for the district map
+	communityPaths: null,
 	regionToOblast: null,
 	totalPartsByOblast: null,
 	childrenByRegionId: null,
+	parentByRegionId: null,
 	regionsLoadedAt: 0,
 	// ms timestamps: when the shown alerts were last confirmed current, and module start
 	dataAsOf: null,
@@ -123,6 +138,10 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		const wrapper = document.createElement("div");
 		wrapper.className = `${AIR_RAID_MODULE_NAME}-wrapper`;
 
+		if (this.isDistrictMap()) {
+			wrapper.classList.add('is-district-map');
+		}
+
 		const staleNotice = this.getStaleNotice();
 		this.renderedStaleNotice = staleNotice;
 		if (staleNotice) {
@@ -143,6 +162,10 @@ Module.register(AIR_RAID_MODULE_NAME, {
 
 	isRelayMode: function() {
 		return Boolean(this.config.relayUrl);
+	},
+
+	isDistrictMap: function() {
+		return this.config.mapDetail !== MAP_DETAIL.oblasts;
 	},
 
 	getUpdateTimerInterval: function() {
@@ -215,13 +238,32 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		}
 
 		try {
-			const responseData = await fetch(`/${AIR_RAID_MODULE_NAME}/ua.svg`);
+			const file = this.isDistrictMap() ? 'ua-districts.svg' : 'ua.svg';
+			const responseData = await fetch(`/${AIR_RAID_MODULE_NAME}/${file}`);
 			this.mapSVG = await responseData.text();
 		} catch (e) {
 			Log.error(e);
 		}
 
 		return this.mapSVG;
+	},
+
+	getCommunityPaths: async function() {
+		if (this.communityPaths) {
+			return this.communityPaths;
+		}
+
+		try {
+			const response = await fetch(`/${AIR_RAID_MODULE_NAME}/ua-communities.json`);
+			if (!response.ok) {
+				throw new Error(`Response status: ${response.status}`);
+			}
+			this.communityPaths = await response.json();
+		} catch (e) {
+			Log.error(e);
+		}
+
+		return this.communityPaths || {};
 	},
 
 	// Builds regionId -> oblast regionId, oblastId -> descendant part count, and
@@ -238,6 +280,7 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			const regionToOblast = {};
 			const totalPartsByOblast = {};
 			const childrenByRegionId = {};
+			const parentByRegionId = {};
 			const walk = (region, oblastId) => {
 				regionToOblast[region.regionId] = oblastId;
 				if (region.regionId !== oblastId) {
@@ -247,13 +290,17 @@ Module.register(AIR_RAID_MODULE_NAME, {
 				if (childIds.length) {
 					childrenByRegionId[region.regionId] = childIds;
 				}
-				(region.regionChildIds || []).forEach(child => walk(child, oblastId));
+				(region.regionChildIds || []).forEach(child => {
+					parentByRegionId[child.regionId] = region.regionId;
+					walk(child, oblastId);
+				});
 			};
 			states.forEach(state => walk(state, TOP_LEVEL_COMMUNITY_TO_OBLAST[state.regionId] || state.regionId));
 
 			this.regionToOblast = regionToOblast;
 			this.totalPartsByOblast = totalPartsByOblast;
 			this.childrenByRegionId = childrenByRegionId;
+			this.parentByRegionId = parentByRegionId;
 			this.regionsLoadedAt = Date.now();
 		} catch (e) {
 			Log.error(e);
@@ -388,15 +435,94 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return result;
 	},
 
-	mapTemplate: async function () {
+	// District map: finds the shapes to paint for the current alerts. An alert
+	// paints exactly the region it is declared for (an oblast covers all of its
+	// districts). A region without a shape of its own, e.g. one the API added
+	// after the map was built, marks its nearest drawn ancestor as "partial".
+	getAlertedShapes: function (mapSVG, communityPaths) {
+		const shapes = { selectors: { full: [], partial: [] }, communityIds: [] };
+		if (!Array.isArray(this.airRaidData)) {
+			return shapes;
+		}
+
+		const selectorFor = regionId => ['data-oblast', 'data-region']
+			.map(attribute => `[${attribute}="${regionId}"]`)
+			.find(selector => mapSVG?.includes(selector.slice(1, -1)));
+
+		const full = new Set();
+		const partial = new Set();
+		const communityIds = new Set();
+		this.airRaidData.forEach(({ regionId, activeAlerts }) => {
+			if (!activeAlerts?.length) {
+				return;
+			}
+			if (communityPaths[regionId]) {
+				communityIds.add(regionId);
+				return;
+			}
+
+			let selector = selectorFor(regionId);
+			if (selector) {
+				full.add(selector);
+				return;
+			}
+			let parentId = this.parentByRegionId?.[regionId];
+			while (parentId && !selector) {
+				selector = selectorFor(parentId);
+				parentId = this.parentByRegionId[parentId];
+			}
+			if (selector) {
+				partial.add(selector);
+			}
+		});
+
+		shapes.selectors.full = [...full];
+		shapes.selectors.partial = [...partial];
+		shapes.communityIds = [...communityIds];
+		return shapes;
+	},
+
+	districtMapTemplate: async function () {
+		const [mapSVG, communityPaths] = await Promise.all([this.getMapSVG(), this.getCommunityPaths()]);
+		const { selectors, communityIds } = this.getAlertedShapes(mapSVG, communityPaths);
+
+		// Only alerted communities are added to the page: there are ~1500 of them.
+		const communities = communityIds
+			.map(id => `<path class="${this.styleSelectorPrefix}-${this.status.full}" d="${communityPaths[id]}"/>`)
+			.join('');
+		const map = mapSVG?.replace(COMMUNITIES_LAYER, COMMUNITIES_LAYER.replace('><', `>${communities}<`));
+
+		const legend = selectors.partial.length ? [this.status.partial, this.status.full] : [this.status.full];
+
 		return `
-			${this.getMapStyles()}
+			${this.getMapStyles(selectors)}
+			${map || ''}
+			${this.getMapLegend(legend, 'district_')}
+		`;
+	},
+
+	mapTemplate: async function () {
+		if (this.isDistrictMap()) {
+			return this.districtMapTemplate();
+		}
+		return `
+			${this.getMapStyles(this.getOblastSelectors())}
 			${await this.getMapSVG()}
 			${this.getMapLegend()}
 		`;
 	},
 
-	getMapStyles: function () {
+	// Oblast map: { status: [selector, …] } for the shapes of public/ua.svg.
+	getOblastSelectors: function () {
+		const selectors = {};
+		Object.entries(this.getRegionStatuses()).forEach(([region, status]) => {
+			(selectors[status] = selectors[status] || []).push(`[name="${region}"]`);
+		});
+		return selectors;
+	},
+
+	// selectorsByStatus: { status: [selector, …] } of the shapes to paint.
+	getMapStyles: function (selectorsByStatus) {
 		const statuses = {
 			[this.status.no_data]: {
 				selectors: [`.${this.styleSelectorPrefix}-${this.status.no_data}`],
@@ -427,14 +553,8 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			}
 		};
 
-		const regionStatuses = this.getRegionStatuses();
-		Object.keys(regionStatuses).map(region => {
-			const status = regionStatuses[region];
-			if (!status || !statuses[status]) {
-				return;
-			}
-
-			statuses[status].selectors.push(`[name="${region}"]`);
+		Object.keys(statuses).forEach(status => {
+			statuses[status].selectors.push(...(selectorsByStatus[status] || []));
 		});
 
 		const stylesList = Object.keys(statuses).map(status => {
@@ -451,12 +571,11 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return `<style>${stylesList.join(' ')}</style>`;
 	},
 
-	getMapLegend: function () {
-		const itemsList = Object.keys(this.status).map(key => {
-			const status = this.status[key];
+	getMapLegend: function (statuses = Object.values(this.status), translationPrefix = '') {
+		const itemsList = statuses.map(status => {
 			return `
 				<li class="graph-legend-item">
-					<span class="${this.styleSelectorPrefix}-${status}"></span> ${this.translate(status)}
+					<span class="${this.styleSelectorPrefix}-${status}"></span> ${this.translate(translationPrefix + status)}
 				</li>
 			`;
 		});
