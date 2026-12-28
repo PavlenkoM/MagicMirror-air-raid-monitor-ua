@@ -24,14 +24,14 @@ The front end decides the source and tells the node_helper with request headers 
 | Upstream | `https://api.ukrainealarm.com/api/v3/alerts`, `/regions` | `{relayUrl}/alerts`, `{relayUrl}/regions` |
 | Minimum / default `updateInterval` | 90 s | 10 s |
 | Conditional requests | no | `If-None-Match` with the last `ETag`; `304` reuses the cached body |
-| Timeout | none (fetch default) | 8 s |
+| Timeout | 30 s | 8 s |
 | Freshness (`X-Data-As-Of`) | time of the fetch | `X-Relay-Synced-At` from the server, else time of the fetch |
 
-A set `relayUrl` wins over `apiKey`; the API key is then never sent anywhere. With neither set, the module logs an error at start and every request fails.
+A set `relayUrl` wins over `apiKey`; the API key is then never sent anywhere. With neither set, the module logs an error at start and every request fails with `403`.
 
 `relayUrl` is validated by the node_helper: it must be an `http(s)` URL without `?` or `#` (else `400`, even if a cached regions tree exists, so a typo does not go unnoticed). Trailing slashes are dropped before the endpoint path is appended.
 
-The routes are on MagicMirror's own server, so they inherit its `ipWhitelist`. Accepting an arbitrary URL from a header adds no risk beyond MagicMirror's built-in `/cors?url=`.
+The routes are on MagicMirror's own server, so they inherit its `ipWhitelist`. `configuredSource()` accepts only the values of a module in `config.js` and answers `403` to anything else, so a page client cannot make the mirror send requests to other addresses. With MagicMirror's `hideConfigSecrets` the browser gets placeholders such as `**SECRET_KEY**` instead of the key; the node_helper recognises them and uses the real values.
 
 ### Why the intervals
 
@@ -66,13 +66,13 @@ Details of the shapes:
 - Oblast borders are drawn over the districts, 1.5 screen pixels wide at any map size, with a black casing that separates them from the alert colours. They are light blue (`--air-raid-border-color`) because white blends with yellow. Kyiv lies above them with its border outside the shape, so its colour stays visible on a small map.
 - Crimea (`9999`) and Kyiv (`31`) have no districts in the API and are painted whole. Sevastopol, which the API does not list, follows Crimea. The occupied districts of the Luhansk oblast that the API does not list are drawn without a `data-region` and follow the oblast.
 
-`homeRegion` (`getHomeAlert()`, `getHomeStatus()`, `addHomeOutline()`): the alert of the home region is taken from its own entry and those of its district and oblast. The line below the map shows the highest level's earliest reason and its start; known reasons are translated, others are shown as the API sends them, escaped. The outline is a layer above the oblast borders; Kyiv is outlined on its own shape. The district map has no legend.
+`homeRegion` (`getHomeAlert()`, `getHomeStatus()`, `addHomeOutline()`): the alert of the home region is taken from its own entry and those of its district and oblast. The line below the map shows the highest level's earliest reason and its start; known reasons are translated, others are shown as the API sends them, escaped. While the regions tree is missing, or if it does not have `homeRegion`, the line says "No data" instead of "No alert", because alerts of the areas around the region cannot be found. The outline is a layer above the oblast borders; Kyiv is outlined on its own shape. The district map has no legend.
 
 ### Oblast map (`mapDetail: 'oblasts'`)
 
 `getRegionStatuses()` turns `/alerts` into `{ svgRegionName: 'full' | 'partial' }`. Oblasts not in the result are drawn as "no data" (no alert).
 
-1. Every entry with a non-empty `activeAlerts` is mapped to its oblast through the regions tree (`regionToOblast`).
+1. Every entry with an alert other than `INFO` is mapped to its oblast through the regions tree (`regionToOblast`).
 2. An entry that **is** the oblast → the oblast is `full`, whatever its children do.
 3. Otherwise the entry's region and **all its descendants** count as covered (a district's own alert covers its communities: the API reports alerts at district granularity).
 4. Covered parts / all parts of the oblast (`totalPartsByOblast`) `> fullAlertThreshold` (strictly greater, default `0.5`) → `full`, otherwise `partial`.

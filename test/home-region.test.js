@@ -137,3 +137,11 @@ test('the module re-renders when the night begins, without new alerts', async (t
 	await instance.loadAirRaidData();
 	assert.equal(renders, 1);
 });
+
+test('without the areas around homeRegion there is no "no alert"', () => {
+	const status = (homeRegion, regionToOblast) => makeInstance({ homeRegion }, { regionToOblast, parentByRegionId: null }).getHomeStatus();
+	assert.match(status('351', null), />no_data</);
+	assert.match(status('12345', { 31: '31' }), />no_data</);
+	// Nothing is around an oblast or Kyiv.
+	assert.match(status('31', null), />home_quiet</);
+});
