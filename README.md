@@ -68,6 +68,7 @@ The following properties can be configured:
 | `relayToken` | Read token for `relayUrl`, sent in the `X-Relay-Token` header. |
 | `updateInterval` | Interval of updating information about air raids in Ukraine. Value in seconds. With `apiKey`, the default and minimum is 90 seconds (lower values are ignored) — the UkraineAlarm API rate-limits each key to about one request per minute and rejects faster polling, so the module keeps a safety margin above that limit. With `relayUrl`, the default and minimum is 10 seconds. |
 | `mapDetail` | `'districts'` (default) paints exactly the oblasts, districts and communities that are under alert, yellow or red by alert level (an alert without a level is red). `'oblasts'` paints whole oblasts only, white, as "full" or "partial", without levels. |
+| `showPartialOblasts` | Only for `mapDetail: 'districts'`. `true` paints the rest of an oblast grey while only some of its districts or communities are under alert. Default `false`. |
 | `fullAlertThreshold` | Only for `mapDetail: 'oblasts'`. Fraction (0–1) of an oblast's districts/communities that must be under alert before the whole oblast is painted "full" instead of "partial". Strict greater-than (exactly at the threshold stays "partial"). Default `0.5`. |
 | `staleAfter` | Minutes. When the shown data is older than this — updates keep failing, or your server has not synced with the API — the map is dimmed and a notice below it says how old the data is ("Data is out of date: as of 21:00"). `0` turns this off. Default `10`. |
 

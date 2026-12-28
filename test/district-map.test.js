@@ -135,3 +135,31 @@ test('red wins when a shape matches both levels: its rule comes last', async () 
 	const html = await makeInstance({ airRaidData: [alert('9', 'Red'), alert('47', 'Yellow')] }).mapTemplate();
 	assert.ok(html.indexOf('[data-region="47"]') < html.indexOf('[data-oblast="9"] {'));
 });
+
+test('showPartialOblasts marks oblasts that are only partly under alert', () => {
+	const overrides = {
+		config: { ...moduleDefinition.defaults, showPartialOblasts: true },
+		regionToOblast: { 81: '15', 82: '15', 351: '9', 564: '12', 47: '9', 9: '9' },
+	};
+	const { selectors } = shapesFor([alert('81', 'Yellow'), alert('82', 'Red'), alert('351'), alert('564')], overrides);
+	assert.deepEqual(selectors.partial.sort(), ['[data-oblast="12"]', '[data-oblast="15"]', '[data-oblast="9"]']);
+	assert.deepEqual(selectors.yellow, ['[data-region="81"]']);
+
+	// An alert for the whole oblast is not partial.
+	assert.deepEqual(shapesFor([alert('9'), alert('47')], overrides).selectors.partial, []);
+});
+
+test('oblasts are not marked as partial by default', () => {
+	assert.deepEqual(shapesFor([alert('81')], { regionToOblast: { 81: '15' } }).selectors.partial, []);
+});
+
+test('the colour of an alert covers the grey of its oblast', async () => {
+	const html = await makeInstance({
+		config: { ...moduleDefinition.defaults, showPartialOblasts: true },
+		regionToOblast: { 81: '15' },
+		airRaidData: [alert('81', 'Yellow')],
+	}).mapTemplate();
+	assert.ok(html.indexOf('[data-oblast="15"] {') < html.indexOf('[data-region="81"] {'));
+	assert.ok(html.indexOf('[data-oblast="15"] {') > -1);
+	assert.match(html, /district_partial/);
+});

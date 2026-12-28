@@ -56,7 +56,11 @@ The UkraineAlarm API allows roughly one request per minute per key and rejects f
 
 1. A community with a shape in `public/ua-communities.json` → its path is inserted into the `air-raid-communities` layer. Only alerted communities are in the page, since there are ~1500 of them.
 2. An oblast → `[data-oblast="<id>"]`, which selects all shapes of the oblast in `public/ua-districts.svg`; a district → `[data-region="<id>"]`.
-3. A region without a shape (e.g. added to the API after the map was built) → its nearest ancestor with a shape is painted `partial`. This is the only use of the regions tree here, so the map works before `/regions` has loaded. The legend lists `partial` only when it is on the map.
+3. A region without a shape (e.g. added to the API after the map was built) → its nearest ancestor with a shape is painted `partial`. The legend lists `partial` only when it is on the map.
+
+With `showPartialOblasts`, an oblast without an alert of its own but with alerted districts or communities is painted `partial` (grey) underneath their colours.
+
+Only the two `partial` cases need the regions tree, so the alerts themselves are painted before `/regions` has loaded.
 
 The level (`getAlertLevel()`) is `red` if any alert of the entry has a `Red` level, else `yellow`. `INFO` alerts are ignored, and a missing or unknown level counts as `red`. Where alerts overlap, red wins: its CSS rule comes last, and a yellow community inside a red district or oblast is drawn red.
 

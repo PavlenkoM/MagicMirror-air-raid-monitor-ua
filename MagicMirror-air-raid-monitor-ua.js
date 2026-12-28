@@ -88,6 +88,9 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		// "districts": every district and community under alert is painted on its
 		// own. "oblasts": one status per oblast.
 		mapDetail: MAP_DETAIL.districts,
+		// Only for mapDetail "districts": paint the rest of an oblast grey while
+		// only some of its districts or communities are under alert.
+		showPartialOblasts: false,
 		// Only for mapDetail "oblasts": an oblast is painted "full" once more than this fraction of its
 		// districts/communities have an active alert of their own.
 		fullAlertThreshold: 0.5,
@@ -458,6 +461,7 @@ Module.register(AIR_RAID_MODULE_NAME, {
 	// paints exactly the region it is declared for (an oblast covers all of its
 	// districts). A region without a shape of its own, e.g. one the API added
 	// after the map was built, marks its nearest drawn ancestor as "partial".
+	// The styles of "partial" come first, so the colours of alerts cover them.
 	getAlertedShapes: function (mapSVG, communityPaths) {
 		const selectors = { yellow: [], red: [], partial: [] };
 		const communities = {};
@@ -501,10 +505,20 @@ Module.register(AIR_RAID_MODULE_NAME, {
 				return;
 			}
 			const ancestorSelector = ancestorsOf(regionId).map(selectorFor).find(Boolean);
-			if (ancestorSelector && !selectors.partial.includes(ancestorSelector)) {
+			if (ancestorSelector) {
 				selectors.partial.push(ancestorSelector);
 			}
 		});
+
+		if (this.config.showPartialOblasts) {
+			Object.keys(levels).forEach(regionId => {
+				const oblastId = this.regionToOblast?.[regionId];
+				if (oblastId && !levels[oblastId]) {
+					selectors.partial.push(`[data-oblast="${oblastId}"]`);
+				}
+			});
+		}
+		selectors.partial = [...new Set(selectors.partial)];
 
 		return { selectors, communities };
 	},

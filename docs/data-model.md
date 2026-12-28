@@ -84,6 +84,7 @@ Oblast map: `getRegionStatuses()` returns `{ svgName: status }`, `status` ∈ `f
 | `relayToken` | string \| null | `null` | sent as `X-Relay-Token` (empty string if unset) |
 | `updateInterval` | number \| null | `null` | seconds; raised to the mode's minimum |
 | `mapDetail` | `'districts'` \| `'oblasts'` | `'districts'` | any other value means `'districts'` |
+| `showPartialOblasts` | boolean | `false` | district map only |
 | `fullAlertThreshold` | number 0…1 | `0.5` | oblast map only; strict greater-than |
 | `staleAfter` | number | `10` | minutes; `0` disables the notice |
 
