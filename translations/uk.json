@@ -3,7 +3,8 @@
 	"partial": "Тривога у частині регіону",
 	"full": "Тривога у всьому регіоні",
 	"district_partial": "Тривога у частині району",
-	"district_full": "Тривога",
+	"district_yellow": "Жовта",
+	"district_red": "Червона",
 	"stale": "Дані застаріли: станом на {time}",
 	"stale_no_data": "Дані не надходять"
 }

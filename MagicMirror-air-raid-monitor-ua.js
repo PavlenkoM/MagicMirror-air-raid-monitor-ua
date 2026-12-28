@@ -70,6 +70,11 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		partial: 'partial',
 		full: 'full'
 	},
+	// Alert levels on the district map, the milder first: later ones win.
+	level: {
+		yellow: 'yellow',
+		red: 'red'
+	},
 
 	defaults: {
 		// Direct mode: your UkraineAlarm API key.
@@ -435,64 +440,89 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return result;
 	},
 
+	// The alert level of an /alerts entry: "red" if any of its alerts has a Red
+	// level, otherwise "yellow", or null without alerts. INFO messages are not
+	// alerts. A missing or unknown level counts as red: better too loud than
+	// too quiet.
+	getAlertLevel: function (entry) {
+		const alerts = (entry.activeAlerts || []).filter(({ type }) => type !== 'INFO');
+		if (!alerts.length) {
+			return null;
+		}
+		const isYellow = ({ activeAlertLevels }) => Boolean(activeAlertLevels?.length)
+			&& activeAlertLevels.every(({ alertLevel }) => alertLevel?.toLowerCase() === this.level.yellow);
+		return alerts.every(isYellow) ? this.level.yellow : this.level.red;
+	},
+
 	// District map: finds the shapes to paint for the current alerts. An alert
 	// paints exactly the region it is declared for (an oblast covers all of its
 	// districts). A region without a shape of its own, e.g. one the API added
 	// after the map was built, marks its nearest drawn ancestor as "partial".
 	getAlertedShapes: function (mapSVG, communityPaths) {
-		const shapes = { selectors: { full: [], partial: [] }, communityIds: [] };
+		const selectors = { yellow: [], red: [], partial: [] };
+		const communities = {};
 		if (!Array.isArray(this.airRaidData)) {
-			return shapes;
+			return { selectors, communities };
 		}
+
+		const levels = {};
+		this.airRaidData.forEach(entry => {
+			const level = this.getAlertLevel(entry);
+			if (level) {
+				levels[entry.regionId] = level;
+			}
+		});
 
 		const selectorFor = regionId => ['data-oblast', 'data-region']
 			.map(attribute => `[${attribute}="${regionId}"]`)
 			.find(selector => mapSVG?.includes(selector.slice(1, -1)));
-
-		const full = new Set();
-		const partial = new Set();
-		const communityIds = new Set();
-		this.airRaidData.forEach(({ regionId, activeAlerts }) => {
-			if (!activeAlerts?.length) {
-				return;
-			}
-			if (communityPaths[regionId]) {
-				communityIds.add(regionId);
-				return;
-			}
-
-			let selector = selectorFor(regionId);
-			if (selector) {
-				full.add(selector);
-				return;
-			}
+		const ancestorsOf = regionId => {
+			const ancestors = [];
 			let parentId = this.parentByRegionId?.[regionId];
-			while (parentId && !selector) {
-				selector = selectorFor(parentId);
+			while (parentId) {
+				ancestors.push(parentId);
 				parentId = this.parentByRegionId[parentId];
 			}
+			return ancestors;
+		};
+
+		Object.entries(levels).forEach(([regionId, level]) => {
+			if (communityPaths[regionId]) {
+				// Communities are drawn on top, so a yellow one must not hide the red
+				// alert of its district or oblast.
+				const isInRed = ancestorsOf(regionId).some(id => levels[id] === this.level.red);
+				communities[regionId] = isInRed ? this.level.red : level;
+				return;
+			}
+
+			const selector = selectorFor(regionId);
 			if (selector) {
-				partial.add(selector);
+				selectors[level].push(selector);
+				return;
+			}
+			const ancestorSelector = ancestorsOf(regionId).map(selectorFor).find(Boolean);
+			if (ancestorSelector && !selectors.partial.includes(ancestorSelector)) {
+				selectors.partial.push(ancestorSelector);
 			}
 		});
 
-		shapes.selectors.full = [...full];
-		shapes.selectors.partial = [...partial];
-		shapes.communityIds = [...communityIds];
-		return shapes;
+		return { selectors, communities };
 	},
 
 	districtMapTemplate: async function () {
 		const [mapSVG, communityPaths] = await Promise.all([this.getMapSVG(), this.getCommunityPaths()]);
-		const { selectors, communityIds } = this.getAlertedShapes(mapSVG, communityPaths);
+		const { selectors, communities } = this.getAlertedShapes(mapSVG, communityPaths);
 
 		// Only alerted communities are added to the page: there are ~1500 of them.
-		const communities = communityIds
-			.map(id => `<path class="${this.styleSelectorPrefix}-${this.status.full}" d="${communityPaths[id]}"/>`)
+		const paths = Object.entries(communities)
+			.map(([id, level]) => `<path class="${this.styleSelectorPrefix}-${level}" d="${communityPaths[id]}"/>`)
 			.join('');
-		const map = mapSVG?.replace(COMMUNITIES_LAYER, COMMUNITIES_LAYER.replace('><', `>${communities}<`));
+		const map = mapSVG?.replace(COMMUNITIES_LAYER, COMMUNITIES_LAYER.replace('><', `>${paths}<`));
 
-		const legend = selectors.partial.length ? [this.status.partial, this.status.full] : [this.status.full];
+		const legend = Object.values(this.level);
+		if (selectors.partial.length) {
+			legend.push(this.status.partial);
+		}
 
 		return `
 			${this.getMapStyles(selectors)}
@@ -548,6 +578,22 @@ Module.register(AIR_RAID_MODULE_NAME, {
 					background-color: rgba(255,255,255,0.9);
 					border: 1px solid #ffffff;
 					fill: rgba(255,255,255,1);
+					stroke: #000000;
+				}`
+			},
+			[this.level.yellow]: {
+				selectors: [`.${this.styleSelectorPrefix}-${this.level.yellow}`],
+				styles: `{
+					background-color: #ffc400;
+					fill: #ffc400;
+					stroke: #000000;
+				}`
+			},
+			[this.level.red]: {
+				selectors: [`.${this.styleSelectorPrefix}-${this.level.red}`],
+				styles: `{
+					background-color: #e8261c;
+					fill: #e8261c;
 					stroke: #000000;
 				}`
 			}

@@ -1,6 +1,6 @@
 #  MagicMirror-air-raid-monitor-ua
 
-This is an extension for the [MagicMirror](https://github.com/MichMich/MagicMirror). It shows the current air raid alerts on a map of Ukraine, down to districts (raions) and communities (hromadas).
+This is an extension for the [MagicMirror](https://github.com/MichMich/MagicMirror). It shows the current air raid alerts on a map of Ukraine, down to districts (raions) and communities (hromadas), with their yellow and red levels.
 Based on data from the [UkraineAlarm API](https://www.ukrainealarm.com/). The module gets the data in one of two ways:
 
 - **Directly from the API** with your own API key. Simple, but the API allows about one request per minute per key, so the map updates every 90 seconds at best and every device needs its own key.
@@ -16,7 +16,7 @@ Based on data from the [UkraineAlarm API](https://www.ukrainealarm.com/). The mo
 | Out-of-date notice (`staleAfter`) | When updates keep failing | Also when the server itself has stopped syncing (needs `X-Relay-Synced-At`) |
 | Setup | Nothing beyond the module | Running and maintaining the server |
 
-<img width="500" alt="The district map: alerted districts and communities are white" src="docs/district-map.png">
+<img width="500" alt="The district map: districts and communities under alert are yellow or red" src="docs/district-map.png">
 
 Set `mapDetail: 'oblasts'` for the simpler map with one status per oblast:
 
@@ -67,7 +67,7 @@ The following properties can be configured:
 | `relayUrl` | Optional. Base URL of your own server that serves `/alerts` and `/regions` in the UkraineAlarm API format (e.g. `https://example.com/v1`). When set, the module reads data from it instead of the API. |
 | `relayToken` | Read token for `relayUrl`, sent in the `X-Relay-Token` header. |
 | `updateInterval` | Interval of updating information about air raids in Ukraine. Value in seconds. With `apiKey`, the default and minimum is 90 seconds (lower values are ignored) — the UkraineAlarm API rate-limits each key to about one request per minute and rejects faster polling, so the module keeps a safety margin above that limit. With `relayUrl`, the default and minimum is 10 seconds. |
-| `mapDetail` | `'districts'` (default) paints exactly the oblasts, districts and communities that are under alert. `'oblasts'` paints whole oblasts only, as "full" or "partial". |
+| `mapDetail` | `'districts'` (default) paints exactly the oblasts, districts and communities that are under alert, yellow or red by alert level (an alert without a level is red). `'oblasts'` paints whole oblasts only, white, as "full" or "partial", without levels. |
 | `fullAlertThreshold` | Only for `mapDetail: 'oblasts'`. Fraction (0–1) of an oblast's districts/communities that must be under alert before the whole oblast is painted "full" instead of "partial". Strict greater-than (exactly at the threshold stays "partial"). Default `0.5`. |
 | `staleAfter` | Minutes. When the shown data is older than this — updates keep failing, or your server has not synced with the API — the map is dimmed and a notice below it says how old the data is ("Data is out of date: as of 21:00"). `0` turns this off. Default `10`. |
 

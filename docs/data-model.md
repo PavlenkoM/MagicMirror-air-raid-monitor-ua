@@ -11,9 +11,11 @@ Both sources return the same JSON as the UkraineAlarm API v3. The module ignores
 | Field | Type | Used for |
 |---|---|---|
 | `[].regionId` | string | mapping the entry to its oblast |
-| `[].activeAlerts` | array (may be empty or `null`) | only its length: non-empty = the region has an alert |
+| `[].activeAlerts` | array (may be empty or `null`) | non-empty = the region has an alert |
+| `[].activeAlerts[].type` | string | district map: `INFO` is ignored |
+| `[].activeAlerts[].activeAlertLevels[].alertLevel` | `Red` \| `Yellow` (the array may be empty or `null`) | district map: the colour |
 
-Alert types, levels (`Red` / `Yellow`) and reasons are **not** used: any active alert counts. The whole array is also compared as JSON with the previous one to decide whether to re-render.
+Reasons are not used. The oblast map ignores types and levels too: any active alert counts. The whole array is also compared as JSON with the previous one to decide whether to re-render.
 
 ### `GET /regions` → `RegionsViewModel`
 
@@ -69,7 +71,7 @@ The front end treats any non-2xx as a failed update and keeps the last data. The
 
 ## Map statuses
 
-District map: `getAlertedShapes()` returns `{ selectors: { full: [], partial: [] }, communityIds: [] }`.
+District map: `getAlertedShapes()` returns `{ selectors: { yellow: [], red: [], partial: [] }, communities: { communityId: level } }`.
 
 Oblast map: `getRegionStatuses()` returns `{ svgName: status }`, `status` ∈ `full` \| `partial`; oblasts missing from the result are `no_data`. CSS classes: `air-raid-status-<status>`; each status's selector list gets `[name="<svgName>"]` entries.
 

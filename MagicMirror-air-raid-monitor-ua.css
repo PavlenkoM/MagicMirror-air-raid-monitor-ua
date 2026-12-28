@@ -33,12 +33,16 @@
   stroke-width: 1;
 }
 
-/* A white outline keeps the smallest communities visible. */
-.air-raid-communities path {
-  stroke: #fff;
+/* An outline of the same colour keeps the smallest communities visible. */
+.air-raid-communities .air-raid-status-yellow {
+  stroke: #ffc400;
 }
 
-/* Grey stays visible both on black and on the white of an alerted region. */
+.air-raid-communities .air-raid-status-red {
+  stroke: #e8261c;
+}
+
+/* Grey stays visible both on black and on the colours of alerted regions. */
 .air-raid-oblast-borders {
   fill: none;
   stroke: #999;

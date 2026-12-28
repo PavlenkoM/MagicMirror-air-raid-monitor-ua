@@ -52,11 +52,13 @@ The UkraineAlarm API allows roughly one request per minute per key and rejects f
 
 ### District map (`mapDetail: 'districts'`, default)
 
-`getAlertedShapes()` looks up a shape for every entry with a non-empty `activeAlerts` and paints exactly that region:
+`getAlertedShapes()` looks up a shape for every entry with an alert and paints exactly that region in the colour of its level:
 
 1. A community with a shape in `public/ua-communities.json` → its path is inserted into the `air-raid-communities` layer. Only alerted communities are in the page, since there are ~1500 of them.
 2. An oblast → `[data-oblast="<id>"]`, which selects all shapes of the oblast in `public/ua-districts.svg`; a district → `[data-region="<id>"]`.
 3. A region without a shape (e.g. added to the API after the map was built) → its nearest ancestor with a shape is painted `partial`. This is the only use of the regions tree here, so the map works before `/regions` has loaded. The legend lists `partial` only when it is on the map.
+
+The level (`getAlertLevel()`) is `red` if any alert of the entry has a `Red` level, else `yellow`. `INFO` alerts are ignored, and a missing or unknown level counts as `red`. Where alerts overlap, red wins: its CSS rule comes last, and a yellow community inside a red district or oblast is drawn red.
 
 Details of the shapes:
 
@@ -75,7 +77,7 @@ Details of the shapes:
 
 Two city communities (Zaporizhzhia `564`, Kharkiv `1293`) sit at the top level of `/regions` typed `State` although they are not oblasts; `TOP_LEVEL_COMMUNITY_TO_OBLAST` folds them into their oblasts.
 
-The selectors are `[name="…"]`, so the static SVG is never modified. Legend colours use the same classes (`air-raid-status-no_data`, `-partial`, `-full`).
+The selectors are `[name="…"]`, so the static SVG is never modified. Legend colours use the same classes (`air-raid-status-no_data`, `-partial`, `-full`; the district map uses `-yellow`, `-red` and `-partial`).
 
 ## Out-of-date notice (`staleAfter`)
 
@@ -94,7 +96,7 @@ The selectors are `[name="…"]`, so the static SVG is never modified. Legend co
 
 ## Translations
 
-`translations/en.json` and `uk.json`: legend labels (`no_data`, `partial`, `full`; `district_partial`, `district_full` for the district map) and the notices (`stale` with `{time}`, `stale_no_data`). MagicMirror picks the file by its `language` setting.
+`translations/en.json` and `uk.json`: legend labels (`no_data`, `partial`, `full`; `district_yellow`, `district_red`, `district_partial` for the district map) and the notices (`stale` with `{time}`, `stale_no_data`). MagicMirror picks the file by its `language` setting.
 
 ## Files
 
