@@ -27,7 +27,8 @@
 }
 
 .air-raid-districts,
-.air-raid-communities {
+.air-raid-communities,
+.air-raid-kyiv {
   fill: #000;
   stroke: #777;
   stroke-width: 1;
@@ -42,11 +43,24 @@
   stroke: #e8261c;
 }
 
-/* Grey stays visible both on black and on the colours of alerted regions. */
+/* The width is in screen pixels, so the borders stay clear on a small map. */
 .air-raid-oblast-borders {
   fill: none;
-  stroke: #999;
-  stroke-width: 2.5;
+  stroke: #fff;
+  stroke-width: 1.5px;
+}
+
+.air-raid-oblast-borders path,
+.air-raid-kyiv path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Kyiv is tiny: its fill covers the inner half of the border, so only the outer
+   half shows and the colour of the city stays visible. */
+.air-raid-kyiv path {
+  stroke: #fff;
+  stroke-width: 2.5px;
+  paint-order: stroke;
 }
 
 .graph-legend {

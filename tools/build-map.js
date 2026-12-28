@@ -255,11 +255,13 @@ function main([boundariesFile, regionsFile, landFile]) {
 	}, landFile);
 	const { toPath, height } = createPathWriter(layers.districts);
 
-	const districtPaths = layers.districts.map(feature => {
+	const isKyiv = feature => districts[feature.properties.code]?.oblast === '31';
+	const districtPath = feature => {
 		const { region, oblast } = districts[feature.properties.code];
 		const regionAttribute = region ? ` data-region="${region}"` : '';
 		return `<path data-oblast="${oblast}"${regionAttribute} d="${toPath(feature)}"/>`;
-	});
+	};
+	const districtPaths = layers.districts.filter(feature => !isKyiv(feature)).map(districtPath);
 
 	const communityPaths = {};
 	layers.communities.forEach(feature => {
@@ -283,7 +285,12 @@ function main([boundariesFile, regionsFile, landFile]) {
 		'</g>',
 		'<g class="air-raid-communities"></g>',
 		'<g class="air-raid-oblast-borders">',
-		...layers.oblasts.map(feature => `<path d="${toPath(feature)}"/>`),
+		...layers.oblasts.filter(feature => !isKyiv(feature)).map(feature => `<path d="${toPath(feature)}"/>`),
+		'</g>',
+		// Kyiv is so small that a border drawn over it would hide its colour. It
+		// goes on top, and the CSS puts its border outside the shape.
+		'<g class="air-raid-kyiv">',
+		...layers.districts.filter(isKyiv).map(districtPath),
 		'</g>',
 		'</svg>',
 		'',
@@ -295,7 +302,7 @@ function main([boundariesFile, regionsFile, landFile]) {
 	if (unused.length) {
 		console.log(`Communities the API does not list: ${unused.map(f => f.properties.name).join(', ')}`);
 	}
-	console.log(`${districtPaths.length} district shapes, ${Object.keys(communityPaths).length} communities`);
+	console.log(`${districtPaths.length + 1} district shapes, ${Object.keys(communityPaths).length} communities`);
 }
 
 main(process.argv.slice(2));
