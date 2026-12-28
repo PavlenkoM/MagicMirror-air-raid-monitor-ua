@@ -12,11 +12,14 @@ const path = require("path");
 const API_HEADERS = {
 	'Accept': 'application/json',
 };
+const MODULE_NAME = "MagicMirror-air-raid-monitor-ua";
 const AIR_RAID_API_BASE = "https://api.ukrainealarm.com/api/v3";
 
 // A relay is polled every few seconds, so a hung request must not outlive the
 // next cycle and pile up behind it.
 const RELAY_TIMEOUT = 8 * 1000;
+// The same for the API, which is polled every 90 seconds at most.
+const API_TIMEOUT = 30 * 1000;
 
 // Response header telling the front end how fresh the alerts are: the relay's
 // X-Relay-Synced-At (its last confirmed full sync), or the fetch time when the
@@ -32,6 +35,7 @@ const REGIONS_CACHE_TTL = 7 * 24 * 60 * 60 * 1000; // administrative changes are
 // - direct: `Authorization: <apiKey>`, straight to the UkraineAlarm API;
 // - relay: `X-Relay-Url` + `X-Relay-Token`, to the user's own server, which
 //   serves `${relayUrl}/alerts` and `${relayUrl}/regions` in the API's format.
+// Only the values from config.js are accepted, see configuredSource().
 module.exports = NodeHelper.create({
 	regionsCache: null,
 	regionsCacheTime: 0,
@@ -48,6 +52,10 @@ module.exports = NodeHelper.create({
 	fetchAlerts: async function(req, res) {
 		try {
 			const { data, syncedAt } = await this.fetchUpstream(req, '/alerts');
+			// Anything else would look like "no alerts" on the map.
+			if (!Array.isArray(data)) {
+				throw new Error('The /alerts response is not a list of alerts');
+			}
 			res.set(AS_OF_HEADER, syncedAt || new Date().toISOString());
 			res.send(data);
 		} catch (e) {
@@ -69,6 +77,9 @@ module.exports = NodeHelper.create({
 
 		try {
 			const { data: regions } = await this.fetchUpstream(req, '/regions');
+			if (!Array.isArray(regions?.states)) {
+				throw new Error('The /regions response has no regions');
+			}
 			this.regionsCache = regions;
 			this.regionsCacheTime = Date.now();
 			try {
@@ -98,8 +109,11 @@ module.exports = NodeHelper.create({
 	readRegionsCacheFile: function() {
 		try {
 			const { mtimeMs } = fs.statSync(this.regionsCacheFile);
-			this.regionsCache = JSON.parse(fs.readFileSync(this.regionsCacheFile, 'utf8'));
-			this.regionsCacheTime = mtimeMs;
+			const regions = JSON.parse(fs.readFileSync(this.regionsCacheFile, 'utf8'));
+			if (Array.isArray(regions?.states)) {
+				this.regionsCache = regions;
+				this.regionsCacheTime = mtimeMs;
+			}
 		} catch (e) {
 			// no usable cache file yet
 		}
@@ -107,12 +121,35 @@ module.exports = NodeHelper.create({
 
 	// Resolves to { data, syncedAt }; syncedAt is null unless a relay reported it.
 	fetchUpstream: async function(req, endpoint) {
-		const relayUrl = req.headers['x-relay-url'];
+		const { relayUrl, relayToken, apiKey } = this.configuredSource(req.headers);
 		if (relayUrl) {
-			return this.fetchFromRelay(relayUrl, req.headers['x-relay-token'], endpoint);
+			return this.fetchFromRelay(relayUrl, relayToken, endpoint);
 		}
-		const data = await this.fetchRemoteData(`${AIR_RAID_API_BASE}${endpoint}`, req.headers['authorization']);
+		const data = await this.fetchRemoteData(`${AIR_RAID_API_BASE}${endpoint}`, apiKey);
 		return { data, syncedAt: null };
+	},
+
+	// The config of the module instance whose data source the headers name; throws
+	// a 403 error if there is none. Otherwise any page client could make the
+	// mirror send requests to any address, including the local network. With
+	// MagicMirror's hideConfigSecrets the browser only knows the redacted values,
+	// so those are accepted too, and the real ones are used.
+	configuredSource: function(headers) {
+		// Header values arrive without surrounding spaces.
+		const isSame = (header, option) => (header || '') === String(option || '').trim();
+		const matches = config => (config?.relayUrl
+			? isSame(headers['x-relay-url'], config.relayUrl) && isSame(headers['x-relay-token'], config.relayToken)
+			: Boolean(config?.apiKey) && !headers['x-relay-url'] && isSame(headers['authorization'], config.apiKey));
+
+		const modules = global.config?.modules || [];
+		const source = modules.find(({ module, config }, index) => module === MODULE_NAME
+			&& (matches(config) || matches(global.configRedacted?.modules?.[index]?.config)));
+		if (!source) {
+			const error = new Error('No module in config.js has this apiKey, or relayUrl and relayToken');
+			error.status = 403;
+			throw error;
+		}
+		return source.config;
 	},
 
 	// A valid ISO timestamp from the X-Relay-Synced-At header, or null.
@@ -187,6 +224,7 @@ module.exports = NodeHelper.create({
 				...API_HEADERS,
 				'Authorization': apiKey,
 			},
+			signal: AbortSignal.timeout(API_TIMEOUT),
 		});
 
 		if (!response.ok) {

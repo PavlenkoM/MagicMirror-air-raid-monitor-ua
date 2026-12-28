@@ -12,6 +12,7 @@ const helperDefinition = loadNodeHelper();
 const ALERTS = [{ regionId: '12', activeAlerts: [{ type: 'AIR' }] }];
 const REGIONS = { states: [{ regionId: '12', regionChildIds: [] }] };
 const RELAY_URL = 'https://relay.example/v1';
+const MALFORMED_URLS = ['not a url', 'ftp://relay.example/v1', 'https://relay.example/v1?token=x', 'https://relay.example/v1#x'];
 
 // Helper instance with a private regions cache file and a fake global fetch
 // that answers from `responses` (one per call, Response or Error) and records
@@ -31,6 +32,13 @@ function setup(t, responses) {
 		return response;
 	};
 	t.after(() => { global.fetch = originalFetch; });
+
+	global.config = { modules: [
+		{ module: 'clock' },
+		...[{ apiKey: 'api-key' }, ...[RELAY_URL, `${RELAY_URL}//`, ...MALFORMED_URLS].map(relayUrl => ({ relayUrl, relayToken: 'tok' }))]
+			.map(config => ({ module: 'MagicMirror-air-raid-monitor-ua', config })),
+	] };
+	t.after(() => { delete global.config; delete global.configRedacted; });
 
 	const helper = Object.assign(Object.create(helperDefinition), {
 		regionsCacheFile: path.join(dir, 'regions-cache.json'),
@@ -177,7 +185,7 @@ test('relay mode: a network failure answers 500', async (t) => {
 });
 
 test('relay mode: a malformed relayUrl answers 400 without any request', async (t) => {
-	for (const url of ['not a url', 'ftp://relay.example/v1', 'https://relay.example/v1?token=x', 'https://relay.example/v1#x']) {
+	for (const url of MALFORMED_URLS) {
 		const { helper, requests } = setup(t, []);
 		const res = fakeRes();
 
@@ -224,7 +232,7 @@ test('relay mode: a malformed relayUrl is reported even with a stale regions cac
 	helper.regionsCacheTime = 1;
 	const res = fakeRes();
 
-	await helper.fetchRegions(relayReq('ftp://relay.example'), res);
+	await helper.fetchRegions(relayReq('ftp://relay.example/v1'), res);
 
 	assert.equal(res.statusCode, 400);
 });
@@ -285,4 +293,56 @@ test('a failed /alerts request sets no X-Data-As-Of', async (t) => {
 
 	assert.equal(res.statusCode, 500);
 	assert.equal(res.headers['X-Data-As-Of'], undefined);
+});
+
+test('only data sources from config.js are used', async (t) => {
+	const { helper, requests } = setup(t, []);
+	for (const headers of [
+		{},
+		{ authorization: 'other-key' },
+		{ 'x-relay-url': 'http://192.168.1.1', 'x-relay-token': 'tok' },
+		{ 'x-relay-url': RELAY_URL, 'x-relay-token': 'other' },
+		{ 'x-relay-url': 'http://192.168.1.1', authorization: 'api-key' },
+	]) {
+		const res = fakeRes();
+		await helper.fetchAlerts({ headers }, res);
+		assert.equal(res.statusCode, 403, JSON.stringify(headers));
+	}
+	assert.equal(requests.length, 0);
+});
+
+test('hidden secrets are recognised and replaced by the real values', async (t) => {
+	const { helper, requests } = setup(t, [json(ALERTS), json(ALERTS)]);
+	const configured = config => ({ modules: [{ module: 'MagicMirror-air-raid-monitor-ua', config }] });
+
+	global.config = configured({ apiKey: 'api-key' });
+	global.configRedacted = configured({ apiKey: '**SECRET_KEY**' });
+	await helper.fetchAlerts({ headers: { authorization: '**SECRET_KEY**' } }, fakeRes());
+	assert.equal(requests[0].headers.Authorization, 'api-key');
+
+	global.config = configured({ relayUrl: RELAY_URL, relayToken: 'tok' });
+	global.configRedacted = configured({ relayUrl: RELAY_URL, relayToken: '**SECRET_TOKEN**' });
+	await helper.fetchAlerts({ headers: { 'x-relay-url': RELAY_URL, 'x-relay-token': '**SECRET_TOKEN**' } }, fakeRes());
+	assert.equal(requests[1].headers['X-Relay-Token'], 'tok');
+});
+
+test('a 200 without the expected data is an error and is not cached', async (t) => {
+	const { helper } = setup(t, [json({ error: 'maintenance' }), json({ error: 'maintenance' })]);
+	const alerts = fakeRes();
+	await helper.fetchAlerts(relayReq(), alerts);
+	const regions = fakeRes();
+	await helper.fetchRegions(relayReq(), regions);
+
+	assert.equal(alerts.statusCode, 500);
+	assert.equal(regions.statusCode, 500);
+	assert.equal(helper.regionsCache, null);
+	assert.equal(fs.existsSync(helper.regionsCacheFile), false);
+});
+
+test('a broken regions cache file is ignored', async (t) => {
+	const { helper } = setup(t, [json(REGIONS)]);
+	fs.writeFileSync(helper.regionsCacheFile, '{"error":"maintenance"}');
+	const res = fakeRes();
+	await helper.fetchRegions(relayReq(), res);
+	assert.deepEqual(res.body, REGIONS);
 });

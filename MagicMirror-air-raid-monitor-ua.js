@@ -304,8 +304,11 @@ Module.register(AIR_RAID_MODULE_NAME, {
 
 		try {
 			const file = this.isDistrictMap() ? 'ua-districts.svg' : 'ua.svg';
-			const responseData = await fetch(`/${AIR_RAID_MODULE_NAME}/${file}`);
-			this.mapSVG = await responseData.text();
+			const response = await fetch(`/${AIR_RAID_MODULE_NAME}/${file}`);
+			if (!response.ok) {
+				throw new Error(`Response status: ${response.status}`);
+			}
+			this.mapSVG = await response.text();
 		} catch (e) {
 			Log.error(e);
 		}
@@ -468,7 +471,7 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		};
 
 		this.airRaidData.forEach(entry => {
-			if (!entry.activeAlerts?.length) {
+			if (!this.getAlertLevel(entry)) {
 				return;
 			}
 
@@ -550,6 +553,13 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return { level, reason: this.getReasonText(first), since: first.since };
 	},
 
+	// Whether the areas around homeRegion are known. Without them an alert of its
+	// district or oblast would go unnoticed.
+	isHomeKnown: function () {
+		const home = String(this.config.homeRegion);
+		return Boolean(this.regionToOblast?.[home] || OBLAST_ID_TO_SVG_NAME[home]);
+	},
+
 	getReasonText: function ({ type, reason }) {
 		const [, key] = REASON_TRANSLATIONS.find(([pattern]) => pattern.test(reason)) || [];
 		if (key) {
@@ -568,7 +578,7 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		const escape = text => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
 		const alert = this.getHomeAlert();
 		if (!alert) {
-			return `<div class="air-raid-home-status">${this.translate('home_quiet')}</div>`;
+			return `<div class="air-raid-home-status">${this.translate(this.isHomeKnown() ? 'home_quiet' : 'no_data')}</div>`;
 		}
 
 		// An alert that began before midnight needs no date to be clear.
@@ -677,7 +687,7 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		}
 		return `
 			${this.getMapStyles(this.getOblastSelectors())}
-			${await this.getMapSVG()}
+			${await this.getMapSVG() || ''}
 			${this.getMapLegend()}
 		`;
 	},

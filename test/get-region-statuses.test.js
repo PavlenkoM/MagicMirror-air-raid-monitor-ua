@@ -180,3 +180,12 @@ test('an alert on a mistyped top-level community (564) counts as a covered part 
 	// part (not a self-alert that would force full): 1 of 2 = exactly 50%, not > 50% -> partial.
 	assert.deepEqual(instance.getRegionStatuses(), { Zaporizhzhya: 'partial' });
 });
+
+test('INFO messages are not alerts', () => {
+	const instance = makeInstance({
+		regionToOblast: { '15': '15' },
+		airRaidData: [{ regionId: '15', activeAlerts: [{ type: 'INFO' }] }],
+	});
+
+	assert.deepEqual(instance.getRegionStatuses(), {});
+});

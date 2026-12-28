@@ -45,7 +45,7 @@ Routes on MagicMirror's own server (same origin as the mirror page):
 
 | Route | Request headers | Success | Error |
 |---|---|---|---|
-| `GET /alerts` | direct: `Authorization`; relay: `X-Relay-Url`, `X-Relay-Token` | `200`, upstream JSON as is, header `X-Data-As-Of` | `500 {"error": "<message>"}` for any upstream error status, network failure or timeout (the message names the status, with a hint for `401`); `400` for an invalid `relayUrl`, without any request |
+| `GET /alerts` | direct: `Authorization`; relay: `X-Relay-Url`, `X-Relay-Token` | `200`, upstream JSON as is, header `X-Data-As-Of` | `500 {"error": "<message>"}` for any upstream error status, network failure or timeout (the message names the status, with a hint for `401`); the same if the response is not a list; `400` for an invalid `relayUrl` and `403` for values that are not in `config.js`, without any request |
 | `GET /regions` | the same | `200`, upstream JSON (or the disk cache) | as above; with a cache, network and upstream errors return the stale copy instead |
 
 `X-Data-As-Of` — ISO time: `X-Relay-Synced-At` of the last `200`/`304` from the relay, else the time of this fetch.
