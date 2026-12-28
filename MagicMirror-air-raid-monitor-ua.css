@@ -11,10 +11,19 @@
   display: block;
 }
 
-/* Set --air-raid-map-width in MagicMirror's custom.css to resize the district map. */
-.MagicMirror-air-raid-monitor-ua-wrapper.is-district-map {
-  width: var(--air-raid-map-width, 240px);
+/* The map fills the module's width. In a region that shrinks to its content this
+   invisible line sets it: about what the oblast map takes with its English legend. */
+.MagicMirror-air-raid-monitor-ua-wrapper.is-district-map::before {
+  content: '';
+  display: block;
+  width: 12rem;
   max-width: 100%;
+}
+
+/* Like width: 100%, but without the SVG's default 300px stretching the region. */
+.MagicMirror-air-raid-monitor-ua-wrapper.is-district-map svg {
+  width: 0;
+  min-width: 100%;
 }
 
 .air-raid-districts,
