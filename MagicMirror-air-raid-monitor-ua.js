@@ -580,9 +580,9 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			[this.status.partial]: {
 				selectors: [`.${this.styleSelectorPrefix}-${this.status.partial}`],
 				styles: `{
-					background-color: rgba(255,255,255,0.5);
+					background-color: var(--air-raid-partial-color, rgba(255,255,255,0.5));
 					border: 1px solid #ffffff;
-					fill: rgba(255,255,255,0.5);
+					fill: var(--air-raid-partial-color, rgba(255,255,255,0.5));
 					stroke: #000000;
 				}`
 			},
