@@ -59,7 +59,6 @@ The front end treats any non-2xx as a failed update and keeps the last data. The
 | `regionToOblast` | `{ regionId: oblastId }` | every region (oblast itself included) → its oblast |
 | `totalPartsByOblast` | `{ oblastId: number }` | how many descendants (all levels, the oblast excluded) the oblast has — the denominator for `fullAlertThreshold` |
 | `childrenByRegionId` | `{ regionId: [childId, …] }` | immediate children, for cascading a district's alert to its communities |
-| `nameByRegionId` | `{ regionId: name }` | status line of `homeRegion` |
 | `parentByRegionId` | `{ regionId: parentId }` | for finding the nearest drawn ancestor on the district map |
 
 ## Constants
@@ -88,7 +87,6 @@ Oblast map: `getRegionStatuses()` returns `{ svgName: status }`, `status` ∈ `f
 | `updateInterval` | number \| null | `null` | seconds; raised to the mode's minimum |
 | `mapDetail` | `'districts'` \| `'oblasts'` | `'districts'` | any other value means `'districts'` |
 | `homeRegion` | string \| null | `null` | a `regionId`; a number works too |
-| `homeRegionName` | string \| null | `null` | `null` = `regionName` from `/regions` |
 | `nightMode` | `{ from, to, brightness }` \| null | `null` | `from`, `to`: `HH:MM`; `brightness`: 0…1; an invalid value is logged and ignored |
 | `fullAlertThreshold` | number 0…1 | `0.5` | oblast map only; strict greater-than |
 | `staleAfter` | number | `10` | minutes; `0` disables the notice |

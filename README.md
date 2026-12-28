@@ -35,11 +35,10 @@ The map paints exactly the area an alert is declared for: a whole oblast, a dist
 - Grey is rare: the API reports a region that is not on the map yet, so the district or oblast it belongs to is marked.
 
 ### Your region
-Set `homeRegion` to outline your oblast, district or community in white and to show its status below the map: "Kyiv: missile threat since 19:32", or "Kyiv: no alert". Alerts for the district and the oblast around it count too.
+Set `homeRegion` to outline your oblast, district or community in white and to show its status below the map: the reason and the start of the alert ("Missile threat since 19:32"), or "No alert". Alerts for the district and the oblast around it count too.
 
 ````javascript
-homeRegion: '31',
-homeRegionName: 'Kyiv',
+homeRegion: '31', // Kyiv
 ````
 
 The value is the region's `regionId` in the UkraineAlarm API. After the first start the module keeps the full list in its folder, in `.regions-cache.json`. To find an id by a part of the Ukrainian name, run this there:
@@ -122,7 +121,6 @@ The following properties can be configured:
 | `updateInterval` | Interval of updating information about air raids in Ukraine. Value in seconds. With `apiKey`, the default and minimum is 90 seconds (lower values are ignored) — the UkraineAlarm API rate-limits each key to about one request per minute and rejects faster polling, so the module keeps a safety margin above that limit. With `relayUrl`, the default and minimum is 10 seconds. |
 | `mapDetail` | `'districts'` (default) paints exactly the oblasts, districts and communities that are under alert, yellow or red by alert level (an alert without a level is red). `'oblasts'` paints whole oblasts only, white, as "full" or "partial", without levels. |
 | `homeRegion` | Only for `mapDetail: 'districts'`, but `nightMode` uses it with both maps. `regionId` of [your region](#your-region). Default `null`: no outline and no status line. |
-| `homeRegionName` | How to call it in the status line. Default: the name from the API, in Ukrainian. |
 | `nightMode` | `{ from, to, brightness }`, see [Night mode](#night-mode). Default `null`: off. |
 | `fullAlertThreshold` | Only for `mapDetail: 'oblasts'`. Fraction (0–1) of an oblast's districts/communities that must be under alert before the whole oblast is painted "full" instead of "partial". Strict greater-than (exactly at the threshold stays "partial"). Default `0.5`. |
 | `staleAfter` | Minutes. When the shown data is older than this — updates keep failing, or your server has not synced with the API — the map is dimmed and a notice below it says how old the data is ("Data is out of date: as of 21:00"). `0` turns this off. Default `10`. |

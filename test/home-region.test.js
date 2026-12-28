@@ -24,7 +24,6 @@ function makeInstance(config = {}, overrides = {}) {
 		hasLoadedAlerts: true,
 		regionToOblast: { 31: '31', 14: '14', 351: '9', 47: '9', 9: '9', 1293: '22', 22: '22' },
 		parentByRegionId: { 351: '47', 47: '9' },
-		nameByRegionId: { 31: 'м. Київ' },
 		translate: (key, values = {}) => [key, ...Object.values(values)].join('|'),
 	}, overrides);
 }
@@ -77,10 +76,12 @@ test('an alert without levels is red since its last update', () => {
 	assert.deepEqual(homeAlert('31', airRaidData), { level: 'red', reason: 'reason_alert', since: at(12) });
 });
 
-test('the status line: quiet, alert, own name, escaping', () => {
+test('the status line: quiet, alert, escaping', () => {
 	const status = (config, airRaidData = []) => makeInstance({ homeRegion: '31', ...config }, { airRaidData }).getHomeStatus(at(20));
-	assert.match(status(), />home_quiet\|м\. Київ</);
-	assert.match(status({ homeRegionName: 'Kyiv' }, [entry('31', 'Red')]), /is-red">home_alert_since\|Kyiv\|reason_alert\|19:32</);
+	assert.match(status(), />home_quiet</);
+	assert.match(status({}, [entry('31', 'Red')]), /is-red">home_alert_since\|reason_alert\|19:32</);
+	assert.match(status({}, [entry('31', 'Red', '', at(-1))]), /\|23:00</);
+	assert.match(status({}, [entry('31', 'Red', '', at(-10))]), /\|27\.12 14:00</);
 	assert.doesNotMatch(status({}, [entry('31', 'Red', '<img src=x>')]), /<img/);
 	assert.equal(makeInstance({ homeRegion: '31' }, { hasLoadedAlerts: false }).getHomeStatus(), '');
 });

@@ -107,8 +107,6 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		// regionId of your oblast, district or community (e.g. "31" for Kyiv). On
 		// the district map it is outlined, and its status is written below.
 		homeRegion: null,
-		// How to call it there; null means the name from the API (Ukrainian).
-		homeRegionName: null,
 		// Dims the module at night: { from: '23:00', to: '07:00', brightness: 0.4 }.
 		// An alert in homeRegion switches back to full brightness.
 		nightMode: null,
@@ -132,7 +130,6 @@ Module.register(AIR_RAID_MODULE_NAME, {
 	totalPartsByOblast: null,
 	childrenByRegionId: null,
 	parentByRegionId: null,
-	nameByRegionId: null,
 	regionsLoadedAt: 0,
 	// ms timestamps: when the shown alerts were last confirmed current, and module start
 	dataAsOf: null,
@@ -349,10 +346,8 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			const totalPartsByOblast = {};
 			const childrenByRegionId = {};
 			const parentByRegionId = {};
-			const nameByRegionId = {};
 			const walk = (region, oblastId) => {
 				regionToOblast[region.regionId] = oblastId;
-				nameByRegionId[region.regionId] = region.regionName;
 				if (region.regionId !== oblastId) {
 					totalPartsByOblast[oblastId] = (totalPartsByOblast[oblastId] || 0) + 1;
 				}
@@ -371,7 +366,6 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			this.totalPartsByOblast = totalPartsByOblast;
 			this.childrenByRegionId = childrenByRegionId;
 			this.parentByRegionId = parentByRegionId;
-			this.nameByRegionId = nameByRegionId;
 			const { homeRegion } = this.config;
 			if (homeRegion && !regionToOblast[homeRegion]) {
 				Log.error(`${AIR_RAID_MODULE_NAME}: unknown homeRegion "${homeRegion}"`);
@@ -567,21 +561,21 @@ Module.register(AIR_RAID_MODULE_NAME, {
 
 	// District map: the line about homeRegion below the map.
 	getHomeStatus: function (now = Date.now()) {
-		const { homeRegion, homeRegionName } = this.config;
-		if (!homeRegion || !this.hasLoadedAlerts) {
+		if (!this.config.homeRegion || !this.hasLoadedAlerts) {
 			return '';
 		}
 
 		const escape = text => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
-		const region = homeRegionName || this.nameByRegionId?.[homeRegion] || String(homeRegion);
 		const alert = this.getHomeAlert();
 		if (!alert) {
-			return `<div class="air-raid-home-status">${escape(this.translate('home_quiet', { region }))}</div>`;
+			return `<div class="air-raid-home-status">${this.translate('home_quiet')}</div>`;
 		}
 
+		// An alert that began before midnight needs no date to be clear.
+		const isRecent = now - alert.since < 24 * 60 * 60 * 1000;
 		const text = Number.isNaN(alert.since)
-			? this.translate('home_alert', { region, reason: alert.reason })
-			: this.translate('home_alert_since', { region, reason: alert.reason, time: this.formatAsOf(alert.since, now) });
+			? alert.reason
+			: this.translate('home_alert_since', { reason: alert.reason, time: this.formatAsOf(alert.since, isRecent ? alert.since : now) });
 		return `<div class="air-raid-home-status is-${alert.level}">${escape(text)}</div>`;
 	},
 
