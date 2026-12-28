@@ -47,6 +47,22 @@ const MAP_DETAIL = {
 // Placeholder in public/ua-districts.svg for the shapes of alerted communities.
 const COMMUNITIES_LAYER = '<g class="air-raid-communities"></g>';
 
+// Start of the topmost layer of public/ua-districts.svg, the city of Kyiv.
+const KYIV_ID = '31';
+const KYIV_LAYER = '<g class="air-raid-kyiv">';
+
+// Alert reasons the API sends (in Ukrainian only) -> translation keys. Other
+// reasons are shown as they are.
+const REASON_TRANSLATIONS = [
+	[/ракетн/i, 'reason_missile'],
+	[/дрон|бпла/i, 'reason_drone'],
+];
+// Used when the API gives no reason.
+const TYPE_TRANSLATIONS = {
+	ARTILLERY: 'reason_artillery',
+	URBAN_FIGHTS: 'reason_urban_fights',
+};
+
 // How often to re-request the regions hierarchy; administrative changes are rare.
 const REGIONS_REFRESH_INTERVAL = 7 * 24 * 60 * 60 * 1000;
 
@@ -88,6 +104,12 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		// "districts": every district and community under alert is painted on its
 		// own. "oblasts": one status per oblast.
 		mapDetail: MAP_DETAIL.districts,
+		// regionId of your oblast, district or community (e.g. "31" for Kyiv). On
+		// the district map it is outlined, and its status is written below.
+		homeRegion: null,
+		// Dims the module at night: { from: '23:00', to: '07:00', brightness: 0.4 }.
+		// An alert in homeRegion switches back to full brightness.
+		nightMode: null,
 		// Only for mapDetail "oblasts": an oblast is painted "full" once more than this fraction of its
 		// districts/communities have an active alert of their own.
 		fullAlertThreshold: 0.5,
@@ -114,6 +136,7 @@ Module.register(AIR_RAID_MODULE_NAME, {
 	startedAt: 0,
 	lastResponseAsOf: null,
 	renderedStaleNotice: '',
+	renderedBrightness: 1,
 
 	getStyles: function() {
 		return [
@@ -128,6 +151,10 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			}
 		} else if (!this.config.apiKey) {
 			Log.error(`${AIR_RAID_MODULE_NAME}: set either apiKey or relayUrl + relayToken`);
+		}
+
+		if (this.config.nightMode && !this.getNightHours()) {
+			Log.error(`${AIR_RAID_MODULE_NAME}: nightMode needs from and to as "HH:MM" and brightness between 0 and 1`);
 		}
 
 		this.startedAt = Date.now();
@@ -151,6 +178,11 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		this.renderedStaleNotice = staleNotice;
 		if (staleNotice) {
 			wrapper.classList.add('is-stale');
+		}
+
+		this.renderedBrightness = this.getBrightness();
+		if (this.renderedBrightness < 1) {
+			wrapper.style.opacity = this.renderedBrightness;
 		}
 
 		let content = await this.mapTemplate();
@@ -237,6 +269,34 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${time}`;
 	},
 
+	// { from, to, brightness } with the times in minutes, or null if nightMode is
+	// off or invalid.
+	getNightHours: function() {
+		const { from, to, brightness } = this.config.nightMode || {};
+		const toMinutes = time => {
+			const [, hours, minutes] = /^(\d{1,2}):(\d{2})$/.exec(time) || [];
+			return hours < 24 && minutes < 60 ? Number(hours) * 60 + Number(minutes) : null;
+		};
+		const night = { from: toMinutes(from), to: toMinutes(to), brightness };
+		const isValid = night.from !== null && night.to !== null
+			&& typeof brightness === 'number' && brightness >= 0 && brightness <= 1;
+		return isValid ? night : null;
+	},
+
+	// 1, or nightMode.brightness at night while there is no alert in homeRegion.
+	getBrightness: function(now = Date.now()) {
+		const night = this.getNightHours();
+		if (!night || this.getHomeAlert()) {
+			return 1;
+		}
+		const date = new Date(now);
+		const minutes = date.getHours() * 60 + date.getMinutes();
+		const isNight = night.from <= night.to
+			? minutes >= night.from && minutes < night.to
+			: minutes >= night.from || minutes < night.to;
+		return isNight ? night.brightness : 1;
+	},
+
 	getMapSVG: async function() {
 		if (this.mapSVG) {
 			return this.mapSVG;
@@ -306,6 +366,10 @@ Module.register(AIR_RAID_MODULE_NAME, {
 			this.totalPartsByOblast = totalPartsByOblast;
 			this.childrenByRegionId = childrenByRegionId;
 			this.parentByRegionId = parentByRegionId;
+			const { homeRegion } = this.config;
+			if (homeRegion && !regionToOblast[homeRegion]) {
+				Log.error(`${AIR_RAID_MODULE_NAME}: unknown homeRegion "${homeRegion}"`);
+			}
 			this.regionsLoadedAt = Date.now();
 		} catch (e) {
 			Log.error(e);
@@ -354,7 +418,8 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		// /regions arrival must trigger a re-render even without new alert data.
 		// The stale notice appears, changes or goes away without any new data.
 		const staleNoticeChanged = this.getStaleNotice() !== this.renderedStaleNotice;
-		if (isFirstLoad || isChanged || regionsJustLoaded || staleNoticeChanged) {
+		const brightnessChanged = this.getBrightness() !== this.renderedBrightness;
+		if (isFirstLoad || isChanged || regionsJustLoaded || staleNoticeChanged || brightnessChanged) {
 			this.updateDom();
 		}
 	},
@@ -454,6 +519,85 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return alerts.every(isYellow) ? this.level.yellow : this.level.red;
 	},
 
+	// The current alert in homeRegion, counting alerts of the areas around it:
+	// { level, reason, since }, or null. If several reasons apply, it is the
+	// earliest one of the highest level.
+	getHomeAlert: function () {
+		const home = String(this.config.homeRegion ?? '');
+		if (!home || !Array.isArray(this.airRaidData)) {
+			return null;
+		}
+
+		const covering = new Set([home, this.regionToOblast?.[home]]);
+		for (let id = this.parentByRegionId?.[home]; id; id = this.parentByRegionId[id]) {
+			covering.add(id);
+		}
+		const activeAlerts = this.airRaidData
+			.filter(({ regionId }) => covering.has(regionId))
+			.flatMap(entry => entry.activeAlerts || []);
+		const level = this.getAlertLevel({ activeAlerts });
+		if (!level) {
+			return null;
+		}
+
+		const [first] = activeAlerts
+			.filter(alert => this.getAlertLevel({ activeAlerts: [alert] }) === level)
+			.flatMap(({ type, lastUpdate, activeAlertLevels }) => (activeAlertLevels?.length ? activeAlertLevels : [{}])
+				.filter(({ alertLevel }) => level === this.level.yellow || alertLevel?.toLowerCase() !== this.level.yellow)
+				.map(({ reason, createdAt }) => ({ type, reason: reason || '', since: Date.parse(createdAt || lastUpdate) })))
+			.sort((a, b) => Boolean(b.reason) - Boolean(a.reason) || a.since - b.since);
+
+		return { level, reason: this.getReasonText(first), since: first.since };
+	},
+
+	getReasonText: function ({ type, reason }) {
+		const [, key] = REASON_TRANSLATIONS.find(([pattern]) => pattern.test(reason)) || [];
+		if (key) {
+			return this.translate(key);
+		}
+		// "… (червоний рівень)": the colour already says it.
+		return reason.replace(/\s*\([^)]*рівень\)\s*$/i, '') || this.translate(TYPE_TRANSLATIONS[type] || 'reason_alert');
+	},
+
+	// District map: the line about homeRegion below the map.
+	getHomeStatus: function (now = Date.now()) {
+		if (!this.config.homeRegion || !this.hasLoadedAlerts) {
+			return '';
+		}
+
+		const escape = text => text.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
+		const alert = this.getHomeAlert();
+		if (!alert) {
+			return `<div class="air-raid-home-status">${this.translate('home_quiet')}</div>`;
+		}
+
+		// An alert that began before midnight needs no date to be clear.
+		const isRecent = now - alert.since < 24 * 60 * 60 * 1000;
+		const text = Number.isNaN(alert.since)
+			? alert.reason
+			: this.translate('home_alert_since', { reason: alert.reason, time: this.formatAsOf(alert.since, isRecent ? alert.since : now) });
+		return `<div class="air-raid-home-status is-${alert.level}">${escape(text)}</div>`;
+	},
+
+	// District map: outlines homeRegion.
+	addHomeOutline: function (mapSVG, communityPaths) {
+		const id = this.config.homeRegion && String(this.config.homeRegion);
+		if (!mapSVG || !id) {
+			return mapSVG;
+		}
+		if (id === KYIV_ID) {
+			return mapSVG.replace(KYIV_LAYER, KYIV_LAYER.replace('">', ' air-raid-home">'));
+		}
+
+		const paths = communityPaths[id] ? [communityPaths[id]] : ['data-border', 'data-region']
+			.flatMap(attribute => [...mapSVG.matchAll(new RegExp(`${attribute}="${id}" d="([^"]+)"`, 'g'))])
+			.map(([, path]) => path);
+		const layer = ['air-raid-oblast-casing', 'air-raid-home']
+			.map(name => `<g class="${name}">${paths.map(path => `<path d="${path}"/>`).join('')}</g>`)
+			.join('');
+		return mapSVG.replace(KYIV_LAYER, layer + KYIV_LAYER);
+	},
+
 	// District map: finds the shapes to paint for the current alerts. An alert
 	// paints exactly the region it is declared for (an oblast covers all of its
 	// districts). A region without a shape of its own, e.g. one the API added
@@ -517,17 +661,13 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		const paths = Object.entries(communities)
 			.map(([id, level]) => `<path class="${this.styleSelectorPrefix}-${level}" d="${communityPaths[id]}"/>`)
 			.join('');
-		const map = mapSVG?.replace(COMMUNITIES_LAYER, COMMUNITIES_LAYER.replace('><', `>${paths}<`));
-
-		const legend = Object.values(this.level);
-		if (selectors.partial.length) {
-			legend.push(this.status.partial);
-		}
+		const map = this.addHomeOutline(mapSVG, communityPaths)
+			?.replace(COMMUNITIES_LAYER, COMMUNITIES_LAYER.replace('><', `>${paths}<`));
 
 		return `
 			${this.getMapStyles(selectors)}
 			${map || ''}
-			${this.getMapLegend(legend, 'district_')}
+			${this.getHomeStatus()}
 		`;
 	},
 
@@ -617,11 +757,11 @@ Module.register(AIR_RAID_MODULE_NAME, {
 		return `<style>${stylesList.join(' ')}</style>`;
 	},
 
-	getMapLegend: function (statuses = Object.values(this.status), translationPrefix = '') {
-		const itemsList = statuses.map(status => {
+	getMapLegend: function () {
+		const itemsList = Object.values(this.status).map(status => {
 			return `
 				<li class="graph-legend-item">
-					<span class="${this.styleSelectorPrefix}-${status}"></span> ${this.translate(translationPrefix + status)}
+					<span class="${this.styleSelectorPrefix}-${status}"></span> ${this.translate(status)}
 				</li>
 			`;
 		});

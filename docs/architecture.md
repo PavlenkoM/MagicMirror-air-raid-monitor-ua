@@ -44,7 +44,7 @@ The UkraineAlarm API allows roughly one request per minute per key and rejects f
 1. `loadRegions()` — only if there is no regions tree yet or it is older than 7 days. Builds three lookups from `/regions` (see [Data model](data-model.md#lookups-built-from-regions)).
 2. On the very first load only — show the loader over the map.
 3. `fetchLocal('/alerts')` — one request. On success: store the alerts, `dataAsOf` = `X-Data-As-Of` (or now). On error: log it and keep showing the last data.
-4. Re-render (`updateDom()`) only when something visible changed: first load, new alert data, the regions tree just arrived (the oblast map is grey without it), or the out-of-date notice appeared, changed or went away.
+4. Re-render (`updateDom()`) only when something visible changed: first load, new alert data, the regions tree just arrived (the oblast map is grey without it), the out-of-date notice appeared, changed or went away, or `nightMode` began or ended.
 
 ## How the map is coloured
 
@@ -56,7 +56,7 @@ The UkraineAlarm API allows roughly one request per minute per key and rejects f
 
 1. A community with a shape in `public/ua-communities.json` → its path is inserted into the `air-raid-communities` layer. Only alerted communities are in the page, since there are ~1500 of them.
 2. An oblast → `[data-oblast="<id>"]`, which selects all shapes of the oblast in `public/ua-districts.svg`; a district → `[data-region="<id>"]`.
-3. A region without a shape (e.g. added to the API after the map was built) → its nearest ancestor with a shape is painted `partial`. This is the only use of the regions tree here, so the map works before `/regions` has loaded. The legend lists `partial` only when it is on the map.
+3. A region without a shape (e.g. added to the API after the map was built) → its nearest ancestor with a shape is painted `partial`. This is the only use of the regions tree here, so the map works before `/regions` has loaded.
 
 The level (`getAlertLevel()`) is `red` if any alert of the entry has a `Red` level, else `yellow`. `INFO` alerts are ignored, and a missing or unknown level counts as `red`. Where alerts overlap, red wins: its CSS rule comes last, and a yellow community inside a red district or oblast is drawn red.
 
@@ -65,6 +65,8 @@ Details of the shapes:
 - Zaporizhzhia (`564`) and Kharkiv (`1293`) are drawn on top of their districts, because the API reports a city separately from the district around it. A district alert alone leaves the city unpainted.
 - Oblast borders are drawn over the districts, 1.5 screen pixels wide at any map size, with a black casing that separates them from the alert colours. They are light blue (`--air-raid-border-color`) because white blends with yellow. Kyiv lies above them with its border outside the shape, so its colour stays visible on a small map.
 - Crimea (`9999`) and Kyiv (`31`) have no districts in the API and are painted whole. Sevastopol, which the API does not list, follows Crimea. The occupied districts of the Luhansk oblast that the API does not list are drawn without a `data-region` and follow the oblast.
+
+`homeRegion` (`getHomeAlert()`, `getHomeStatus()`, `addHomeOutline()`): the alert of the home region is taken from its own entry and those of its district and oblast. The line below the map shows the highest level's earliest reason and its start; known reasons are translated, others are shown as the API sends them, escaped. The outline is a layer above the oblast borders; Kyiv is outlined on its own shape. The district map has no legend.
 
 ### Oblast map (`mapDetail: 'oblasts'`)
 
@@ -79,6 +81,10 @@ Details of the shapes:
 Two city communities (Zaporizhzhia `564`, Kharkiv `1293`) sit at the top level of `/regions` typed `State` although they are not oblasts; `TOP_LEVEL_COMMUNITY_TO_OBLAST` folds them into their oblasts.
 
 The selectors are `[name="…"]`, so the static SVG is never modified. Legend colours use the same classes (`air-raid-status-no_data`, `-partial`, `-full`; the district map uses `-yellow`, `-red` and `-partial`).
+
+## Night mode
+
+`getBrightness()` returns `nightMode.brightness` between `from` and `to` (local time, may cross midnight) unless `getHomeAlert()` finds an alert, else 1. `getDom()` applies it as the wrapper's `opacity`. The update cycle re-renders when the value changes, so the switch happens within one `updateInterval`.
 
 ## Out-of-date notice (`staleAfter`)
 
@@ -97,7 +103,7 @@ The selectors are `[name="…"]`, so the static SVG is never modified. Legend co
 
 ## Translations
 
-`translations/en.json` and `uk.json`: legend labels (`no_data`, `partial`, `full`; `district_yellow`, `district_red`, `district_partial` for the district map) and the notices (`stale` with `{time}`, `stale_no_data`). MagicMirror picks the file by its `language` setting.
+`translations/en.json` and `uk.json`: legend labels (`no_data`, `partial`, `full`) of the oblast map, the status line of `homeRegion` (`home_…`, `reason_…`) and the notices (`stale` with `{time}`, `stale_no_data`). MagicMirror picks the file by its `language` setting.
 
 ## Files
 
@@ -106,7 +112,7 @@ The selectors are `[name="…"]`, so the static SVG is never modified. Legend co
 | `MagicMirror-air-raid-monitor-ua.js` | front end (`Module.register`) |
 | `node_helper.js` | backend routes `/alerts`, `/regions` |
 | `MagicMirror-air-raid-monitor-ua.css` | layout, legend, loader, dimmed state |
-| `public/ua-districts.svg` | district map; shapes have `data-oblast` and, if the API knows the district, `data-region` |
+| `public/ua-districts.svg` | district map; shapes have `data-oblast` and, if the API knows the district, `data-region`; oblast borders have `data-border` |
 | `public/ua-communities.json` | `{ communityId: SVG path data }` on the same grid as `ua-districts.svg` |
 | `tools/build-map.js` | generates the two files above, see [Development](development.md#rebuilding-the-district-map) |
 | `public/ua.svg` | oblast map; each oblast shape has a `name` attribute |

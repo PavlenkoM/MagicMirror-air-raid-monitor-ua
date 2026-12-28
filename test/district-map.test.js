@@ -74,14 +74,12 @@ test('unknown regions and regions without active alerts are skipped', () => {
 	assert.deepEqual(shapes, { selectors: { yellow: [], red: [], partial: [] }, communities: {} });
 });
 
-test('the template contains alerted communities only and a legend without unused statuses', async () => {
+test('the template contains alerted communities only and no legend', async () => {
 	const html = await makeInstance({ airRaidData: [alert('351'), alert('81')] }).mapTemplate();
 	assert.ok(html.includes(communityPaths['351']));
 	assert.ok(!html.includes(communityPaths['349']));
 	assert.match(html, /\[data-region="81"\] \{/);
-	assert.match(html, /district_yellow/);
-	assert.match(html, /district_red/);
-	assert.doesNotMatch(html, /district_partial/);
+	assert.doesNotMatch(html, /graph-legend/);
 });
 
 test('the map still renders when the communities file cannot be loaded', async () => {
@@ -91,7 +89,6 @@ test('the map still renders when the communities file cannot be loaded', async (
 	try {
 		const html = await instance.mapTemplate();
 		assert.match(html, /\[data-region="47"\]/);
-		assert.match(html, /district_partial/);
 	} finally {
 		delete global.fetch;
 		delete global.Log;

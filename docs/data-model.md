@@ -12,10 +12,12 @@ Both sources return the same JSON as the UkraineAlarm API v3. The module ignores
 |---|---|---|
 | `[].regionId` | string | mapping the entry to its oblast |
 | `[].activeAlerts` | array (may be empty or `null`) | non-empty = the region has an alert |
-| `[].activeAlerts[].type` | string | district map: `INFO` is ignored |
+| `[].activeAlerts[].type` | string | district map: `INFO` is ignored; names an alert without a reason |
+| `[].activeAlerts[].activeAlertLevels[].reason`, `.createdAt` | string, time | status line of `homeRegion` |
+| `[].activeAlerts[].lastUpdate` | time | the same, for an alert without levels |
 | `[].activeAlerts[].activeAlertLevels[].alertLevel` | `Red` \| `Yellow` (the array may be empty or `null`) | district map: the colour |
 
-Reasons are not used. The oblast map ignores types and levels too: any active alert counts. The whole array is also compared as JSON with the previous one to decide whether to re-render.
+The oblast map ignores types, levels and reasons: any active alert counts. The whole array is also compared as JSON with the previous one to decide whether to re-render.
 
 ### `GET /regions` → `RegionsViewModel`
 
@@ -84,6 +86,8 @@ Oblast map: `getRegionStatuses()` returns `{ svgName: status }`, `status` ∈ `f
 | `relayToken` | string \| null | `null` | sent as `X-Relay-Token` (empty string if unset) |
 | `updateInterval` | number \| null | `null` | seconds; raised to the mode's minimum |
 | `mapDetail` | `'districts'` \| `'oblasts'` | `'districts'` | any other value means `'districts'` |
+| `homeRegion` | string \| null | `null` | a `regionId`; a number works too |
+| `nightMode` | `{ from, to, brightness }` \| null | `null` | `from`, `to`: `HH:MM`; `brightness`: 0…1; an invalid value is logged and ignored |
 | `fullAlertThreshold` | number 0…1 | `0.5` | oblast map only; strict greater-than |
 | `staleAfter` | number | `10` | minutes; `0` disables the notice |
 

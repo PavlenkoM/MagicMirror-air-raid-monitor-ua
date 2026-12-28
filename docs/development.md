@@ -16,7 +16,8 @@ Plain `node:test` + `node:assert`, no MagicMirror runtime needed:
 | File | Covers |
 |---|---|
 | `get-region-statuses.test.js` | map colouring: oblast self-alert, threshold, cascading districts, top-level communities |
-| `district-map.test.js` | the district map: which shapes an alert paints, alert levels, the fallback for unknown regions, the legend |
+| `district-map.test.js` | the district map: which shapes an alert paints, alert levels, the fallback for unknown regions |
+| `home-region.test.js` | `homeRegion`: alert, status line, outline; `nightMode` |
 | `load-air-raid-data.test.js` | update cycle: one request per cycle, loader on first load, re-render rules, keeping the last data on errors |
 | `load-regions.test.js` | building the lookups from the `/regions` tree |
 | `node-helper.test.js` | both modes, relay ETag/304, trailing slashes, `relayUrl` validation, errors → `500`, disk cache of `/regions`, `X-Data-As-Of` |
